@@ -87,6 +87,29 @@ describe('InstrumentsComponent', () => {
     expect(page.busy()).toBe(false);
   });
 
+  it('says the code of the server in Italian, with the English message only as a fallback', () => {
+    TestBed.inject(I18nService).setLang('it');
+    const fixture = open();
+    const page = fixture.componentInstance;
+    page.edit(iwda);
+    page.symbol = 'NOPE';
+    page.showPreview(iwda.isin);
+    http.expectOne(r => r.url === '/api/instruments/preview').flush(
+      {code: 'SYMBOL_NO_PRICES', message: 'Alpha Vantage has no prices for this symbol'},
+      {status: 404, statusText: 'Not Found'});
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role=alert]')?.textContent?.trim())
+      .toBe('Alpha Vantage non ha prezzi per questo simbolo.');
+
+    page.symbol = '???';
+    page.showPreview(iwda.isin);
+    http.expectOne(r => r.url === '/api/instruments/preview').flush(
+      {code: 'SYMBOL_INVALID', message: 'Symbol not valid (e.g. IWDA.AMS)'}, {status: 400, statusText: 'Bad Request'});
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role=alert]')?.textContent?.trim())
+      .toBe('Simbolo non valido (per esempio IWDA.AMS).');
+  });
+
   it('flags a quote in an unknown currency', () => {
     const fixture = TestBed.createComponent(InstrumentsComponent);
     fixture.detectChanges();

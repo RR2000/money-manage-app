@@ -1,11 +1,11 @@
 import {Component, inject, OnInit, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
-import {HttpClient, HttpErrorResponse, HttpHeaders} from '@angular/common/http';
+import {HttpClient, HttpHeaders} from '@angular/common/http';
 import {RouterLink} from '@angular/router';
 import {forkJoin, Observable, of, timeout} from 'rxjs';
 import {catchError, map} from 'rxjs/operators';
 import {I18nService} from '../i18n/i18n.service';
-import {demoError} from '../demo/demo';
+import {apiErrorText} from '../i18n/api-errors';
 import {TPipe} from '../i18n/t.pipe';
 import {MessageKey} from '../i18n/messages.en';
 import {PageHeaderComponent} from '../ui/page-header.component';
@@ -314,29 +314,9 @@ export class ImportPageComponent implements OnInit {
     });
   }
 
-  /** the server's reason when it gives one (why a file was refused), else a generic text */
+  /** why a file or a balance was refused, in the language of the app (see apiErrorText) */
   private errorText(err: unknown): string {
-    if (err instanceof HttpErrorResponse) {
-      if (err.status === 0) {
-        return this.i18n.t('common.unreachable');
-      }
-      const demo = demoError(err);
-      if (demo) {
-        return this.i18n.t(demo.key, demo.params);
-      }
-      let message: unknown = err.error?.message;
-      if (!message && typeof err.error === 'string') {
-        try {
-          message = JSON.parse(err.error)?.message;
-        } catch {
-          message = '';
-        }
-      }
-      if (typeof message === 'string' && message) {
-        return this.i18n.t('common.error', {message});
-      }
-    }
-    return this.i18n.t('common.failed');
+    return apiErrorText(this.i18n, err);
   }
 }
 

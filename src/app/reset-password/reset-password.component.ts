@@ -4,6 +4,7 @@ import {HttpErrorResponse} from '@angular/common/http';
 import {RouterLink} from '@angular/router';
 import {AuthService, tokenFromFragment} from '../auth/auth.service';
 import {I18nService} from '../i18n/i18n.service';
+import {apiErrorCode} from '../i18n/api-errors';
 import {TPipe} from '../i18n/t.pipe';
 import {IconComponent} from '../ui/icon.component';
 
@@ -55,8 +56,8 @@ export class ResetPasswordComponent implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         this.busy.set(false);
-        const message = String(err.error?.message ?? '');
-        if (err.status === 400 && message.includes('link')) {
+        // the backend's code for a link unknown, used or expired
+        if (err.status === 400 && apiErrorCode(err) === 'LINK_INVALID') {
           this.linkBroken.set(true);
         } else if (err.status === 400) {
           this.error.set(this.i18n.t('reset.invalid'));
