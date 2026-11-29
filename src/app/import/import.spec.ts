@@ -3,6 +3,7 @@ import {provideHttpClient} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {provideRouter} from '@angular/router';
 import {ImportPageComponent, parseAmount} from './import-page.component';
+import {I18nService} from '../i18n/i18n.service';
 
 // made-up data only
 describe('Import', () => {
@@ -92,6 +93,35 @@ describe('Import', () => {
     expect(text(el.querySelector('#import-balance-1-out'))).toBe('Error: No movements');
     expect(el.querySelector('#import-balance-2-out')).toBeNull();
     expect(text(el.querySelector('form [role=alert]'))).toBe('1 balance was not saved: see the reason under it.');
+  });
+
+  it('in Italian, the codes of the server are said in Italian, not with its English message', () => {
+    TestBed.inject(I18nService).setLang('it');
+    const {fixture, page, el} = open();
+    accountsCall().flush(['Conto di prova']);
+    fixture.detectChanges();
+    page.bankName = 'Revolut';
+    page.bankFile = new File(['a,b'], 'prova.csv', {type: 'text/csv'});
+    page.uploadBank();
+    http.expectOne('/api/banks/transactions/Revolut/upload').flush(
+      {code: 'FILE_UNREADABLE', bank: 'Revolut', message: 'Cannot read the Revolut file: bad header'},
+      {status: 400, statusText: 'Bad Request'});
+    fixture.detectChanges();
+    expect(text(el.querySelector('[role=alert]')))
+      .toBe('Non sono riuscito a leggere il file come export di Revolut: controlla la banca scelta e il file.');
+
+    page.uploadBank();
+    http.expectOne('/api/banks/transactions/Revolut/upload')
+      .flush({code: 'FILE_TOO_LARGE', message: 'File too large'}, {status: 413, statusText: 'Content Too Large'});
+    fixture.detectChanges();
+    expect(text(el.querySelector('[role=alert]'))).toBe("Il file e' troppo grande.");
+
+    page.rows()[0].value = '10';
+    page.saveBalances();
+    http.expectOne('/api/banks/transactions/accounts/Conto%20di%20prova/balance')
+      .flush({message: 'ACCOUNT_NOT_FOUND'}, {status: 404, statusText: 'Not Found'});
+    fixture.detectChanges();
+    expect(text(el.querySelector('#import-balance-0-out'))).toBe("Il conto non c'e' piu'.");
   });
 
   it('reads amounts written the Italian or the English way', () => {
