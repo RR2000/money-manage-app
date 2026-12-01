@@ -9,11 +9,13 @@ import {LoadState, LoadStateComponent} from '../ui/load-state.component';
 import {AmountComponent} from '../ui/amount.component';
 import {IconComponent} from '../ui/icon.component';
 import {SampleDataComponent} from '../ui/sample-data.component';
+import {DerivedAccountsComponent} from './derived-accounts.component';
 
 /** /accounts: every money account with its balance, where its rows come from, and the way to its page. */
 @Component({
   selector: 'app-accounts-page',
-  imports: [RouterLink, TPipe, PageHeaderComponent, LoadStateComponent, AmountComponent, IconComponent, SampleDataComponent],
+  imports: [RouterLink, TPipe, PageHeaderComponent, LoadStateComponent, AmountComponent, IconComponent, SampleDataComponent,
+    DerivedAccountsComponent],
   template: `
     <div class="page">
       <app-page-header [title]="'nav.accounts' | t" [subtitle]="'accounts.intro.short' | t">
@@ -43,6 +45,9 @@ import {SampleDataComponent} from '../ui/sample-data.component';
                   @if (account.linked) {
                     <span class="chip good"><app-icon name="link"/>{{ 'accounts.linked.short' | t }}</span>
                   }
+                  @if (account.derived) {
+                    <span class="chip"><app-icon name="sync"/>{{ 'accounts.derived.short' | t }}</span>
+                  }
                   <span>{{ rowsText(account.rows) }}</span>
                   @if (account.lastDate) {
                     <span>· {{ 'accounts.last' | t: {date: i18n.date(account.lastDate)} }}</span>
@@ -53,6 +58,7 @@ import {SampleDataComponent} from '../ui/sample-data.component';
             </li>
           }
         </ul>
+        <app-derived-accounts class="derived" [accounts]="accounts()" (changed)="refresh()"/>
       } @else {
         <app-load-state [state]="state()" [emptyText]="'accounts.none' | t" (retry)="load()">
           <a class="btn primary" routerLink="/import"><app-icon name="import"/>{{ 'nav.import' | t }}</a>
@@ -62,6 +68,7 @@ import {SampleDataComponent} from '../ui/sample-data.component';
     </div>`,
   styles: [`
     .tiles { margin-bottom: 16px; }
+    .derived { display: block; margin-top: 16px; }
     .done { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; margin-bottom: 16px;
       border-radius: 10px; background: var(--good-bg); color: var(--good); font-weight: 600; }
     .done span { flex: 1 1 12rem; }
@@ -114,6 +121,11 @@ export class AccountsPageComponent implements OnInit {
       },
       error: () => this.state.set('error')
     });
+  }
+
+  /** the accounts again without leaving the page (a rebuilt savings account was changed) */
+  refresh(): void {
+    this.service.list().subscribe({next: list => this.accounts.set(list), error: () => undefined});
   }
 
   rowsText(count: number): string {

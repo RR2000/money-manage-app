@@ -3,11 +3,11 @@ import {TPipe} from '../i18n/t.pipe';
 import {IconComponent, IconName} from './icon.component';
 import {MessageKey} from '../i18n/messages.en';
 
-export type MovementSource = 'BANK' | 'FILE' | 'MANUAL';
+export type MovementSource = 'BANK' | 'FILE' | 'MANUAL' | 'DERIVED';
 
-const ICON: Record<MovementSource, IconName> = {BANK: 'bank', FILE: 'file', MANUAL: 'hand'};
+const ICON: Record<MovementSource, IconName> = {BANK: 'bank', FILE: 'file', MANUAL: 'hand', DERIVED: 'sync'};
 
-/** Where a movement comes from: bank, file or by hand, as icon and word. */
+/** Where a movement comes from: bank, file, by hand or rebuilt (derived savings account), as icon and word. */
 @Component({
   selector: 'app-source-tag',
   imports: [TPipe, IconComponent],
