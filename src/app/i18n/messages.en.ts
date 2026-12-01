@@ -826,6 +826,8 @@ export const en = {
   'sso.error.unavailable': 'raoulrondinella.dev cannot be reached right now: try again in a few minutes.',
   'sso.error.failed': 'Linking to raoulrondinella.dev did not work: try again.',
   'sso.error.off': 'Linking to raoulrondinella.dev is not available on this server.',
+  'sso.api.linked': 'API access: scripts with a raoulrondinella.dev token that has an API role can use this account (read-only tokens only read; email, linking and bank connections stay here). Tokens are managed and revoked at raoulrondinella.dev.',
+  'sso.api.unlinked': 'API access with raoulrondinella.dev tokens works once this account is linked.',
   'login.oidc': 'Continue with raoulrondinella.dev',
   'login.oidc.hint': 'One account for all the raoulrondinella.dev apps.',
   'login.oidc.or': 'or with a money password',

@@ -19,6 +19,8 @@ export interface Account {
   oidcLinked?: boolean;
   /** it can be unlinked (not when raoulrondinella.dev is the only way to log in) */
   oidcCanUnlink?: boolean;
+  /** scripts can call the API with a raoulrondinella.dev token for an account linked to it (absent: no) */
+  apiAccess?: boolean;
   /** a demo sandbox ("Try the demo"): made-up data, removed at expiresAt; bank, mail and sign-on are off */
   demo?: boolean;
   expiresAt?: string | null;
