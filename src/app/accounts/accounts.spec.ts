@@ -8,6 +8,8 @@ import {AccountDetail, Movement, MoneyAccount} from './accounts.service';
 import {MovementsComponent} from './movements.component';
 import {DeleteAccountComponent} from './delete-account.component';
 import {I18nService} from '../i18n/i18n.service';
+import {By} from '@angular/platform-browser';
+import {DerivedAccountsComponent} from './derived-accounts.component';
 
 // made-up data only
 function account(overrides: Partial<MoneyAccount> = {}): MoneyAccount {
@@ -83,14 +85,9 @@ describe('Accounts', () => {
     fixture.detectChanges();
     const options = Array.from(el.querySelectorAll('#der-source option')).map(o => o.textContent?.trim());
     expect(options).toEqual(['Conto vecchio']);
-    const name = el.querySelector('#der-name') as HTMLInputElement;
-    name.value = 'Pocket';
-    name.dispatchEvent(new Event('input'));
-    const rate = el.querySelector('#der-rate') as HTMLInputElement;
-    rate.value = '1,5';
-    rate.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    (el.querySelector('app-derived-accounts form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    const derived = fixture.debugElement.query(By.directive(DerivedAccountsComponent)).componentInstance as DerivedAccountsComponent;
+    derived.form.update(f => f && {...f, name: 'Pocket', rate: '1,5'});
+    derived.save();
     const create = http.expectOne('/api/derived-accounts');
     expect(create.request.method).toBe('POST');
     expect(create.request.body).toEqual({name: 'Pocket', sourceAccount: 'Conto vecchio', patterns: ['savings'],
@@ -274,7 +271,10 @@ describe('Accounts', () => {
     fixture.detectChanges();
     http.expectOne('/api/money-accounts').flush([account()]);
     fixture.detectChanges();
+    http.expectOne('/api/derived-accounts').flush([]);
+    fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('h1')?.textContent).toBe('Conti');
+    expect(fixture.nativeElement.textContent).toContain('Risparmi ricostruiti dai trasferimenti');
     expect(fixture.nativeElement.querySelector('.list')?.textContent).toContain('120 movimenti');
   });
 
