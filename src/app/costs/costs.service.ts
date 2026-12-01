@@ -204,9 +204,64 @@ export class CostsService {
       .pipe(timeout(CALL_TIMEOUT_MS));
   }
 
+  suggestions(): Observable<CostSuggestion[]> {
+    return this.http.get<CostSuggestion[]>('/api/fixed-costs/suggestions').pipe(timeout(CALL_TIMEOUT_MS));
+  }
+
+  ignoreSuggestion(key: string, accountId: string): Observable<void> {
+    return this.http.post<void>('/api/fixed-costs/suggestions/ignore', {key, accountId}).pipe(timeout(CALL_TIMEOUT_MS));
+  }
+
+  /** every ignored suggestion back */
+  restoreSuggestions(): Observable<{ restored: number }> {
+    return this.http.delete<{ restored: number }>('/api/fixed-costs/suggestions/ignore').pipe(timeout(CALL_TIMEOUT_MS));
+  }
+
+  accept(request: AcceptCost): Observable<AcceptedCost> {
+    return this.http.post<AcceptedCost>('/api/fixed-costs/accept', request).pipe(timeout(CALL_TIMEOUT_MS));
+  }
+
   fixedCosts(months = 12): Observable<FixedCosts> {
     return this.http.get<FixedCosts>('/api/fixed-costs', {params: {months}}).pipe(timeout(CALL_TIMEOUT_MS));
   }
+}
+
+/** A recurring payment found in the movements, not yet a fixed cost (GET /api/fixed-costs/suggestions). */
+export interface CostSuggestion {
+  /** with accountId, what "ignore" remembers */
+  key: string;
+  name: string;
+  /** the text for the rule */
+  pattern: string;
+  account: string;
+  accountId: string;
+  currency: string;
+  cadence: Cadence;
+  /** money out, positive: the mean of the last payments and the last one */
+  average: number;
+  last: number;
+  /** the last days paid, newest first */
+  lastDates: string[];
+  payments: number;
+}
+
+/** A fixed cost from a suggestion or from one movement (POST /api/fixed-costs/accept). */
+export interface AcceptCost {
+  /** a new fixed category with this name (an existing one with the same name is reused), or categoryId */
+  name: string | null;
+  categoryId: number | null;
+  pattern: string;
+  /** only this account; null: every account */
+  accountId: string | null;
+  /** only for a cost from one movement: its cadence; null: read from the payments */
+  cadence: Cadence | null;
+}
+
+export interface AcceptedCost {
+  categoryId: number;
+  category: string;
+  ruleId: number;
+  categorized: number;
 }
 
 /** the name of a month alone, "November" / "novembre", from yyyy-MM */

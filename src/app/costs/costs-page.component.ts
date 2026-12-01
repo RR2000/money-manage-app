@@ -9,6 +9,7 @@ import {LoadState, LoadStateComponent} from '../ui/load-state.component';
 import {IconComponent} from '../ui/icon.component';
 import {CADENCE_LABELS, CostsService, FixedCosts, monthOnly, Upcoming} from './costs.service';
 import {MonthBarComponent} from './month-bar.component';
+import {CostSuggestionsComponent} from './cost-suggestions.component';
 
 const PERIODS: { months: number; label: MessageKey }[] = [
   {months: 6, label: 'costs.period.6'},
@@ -23,7 +24,8 @@ const PERIODS: { months: number; label: MessageKey }[] = [
  */
 @Component({
   selector: 'app-costs-page',
-  imports: [RouterLink, TPipe, PageHeaderComponent, LoadStateComponent, IconComponent, MonthBarComponent],
+  imports: [RouterLink, TPipe, PageHeaderComponent, LoadStateComponent, IconComponent, MonthBarComponent,
+    CostSuggestionsComponent],
   templateUrl: './costs-page.component.html',
   styleUrl: './costs-page.component.css'
 })

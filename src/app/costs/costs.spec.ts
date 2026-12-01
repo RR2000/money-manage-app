@@ -1,3 +1,5 @@
+import {By} from '@angular/platform-browser';
+import {CostSuggestionsComponent} from './cost-suggestions.component';
 import {TestBed} from '@angular/core/testing';
 import {provideHttpClient} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
@@ -62,6 +64,7 @@ describe('Fixed costs', () => {
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('app-load-state [role=status]')).toBeTruthy();
+    http.expectOne('/api/fixed-costs/suggestions').flush([]);
     const call = http.expectOne(r => r.url === '/api/fixed-costs');
     expect(call.request.params.get('months')).toBe('12');
     call.flush(costs());
@@ -106,6 +109,7 @@ describe('Fixed costs', () => {
     const fixture = TestBed.createComponent(CostsPageComponent);
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
+    http.expectOne('/api/fixed-costs/suggestions').flush([]);
     http.expectOne(r => r.url === '/api/fixed-costs').flush('', {status: 500, statusText: 'Server Error'});
     fixture.detectChanges();
     button(el, 'Retry').click();
@@ -113,6 +117,69 @@ describe('Fixed costs', () => {
     fixture.detectChanges();
     expect(text(el)).toContain('No fixed cost yet.');
     expect(el.querySelector('app-load-state a')?.getAttribute('href')).toBe('/costs/rules');
+  });
+
+  it('suggestions: recurring payments with what they cost, added as fixed cost or ignored; one from a movement', () => {
+    const fixture = TestBed.createComponent(CostsPageComponent);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const fibra = {key: 'canone fibra casa', name: 'Canone Fibra Casa', pattern: 'canone fibra casa', account: 'Conto prova',
+      accountId: 'a1b2c3d4e5f6', currency: 'EUR', cadence: 'MONTHLY', average: 29.9, last: 29.9,
+      lastDates: ['2026-11-10', '2026-10-10', '2026-09-10'], payments: 12};
+    const luce = {...fibra, key: 'luce spa', name: 'Luce Spa', pattern: 'luce spa', cadence: 'BIMONTHLY', average: 88.4,
+      last: 95.1, payments: 6};
+    http.expectOne('/api/fixed-costs/suggestions').flush([fibra, luce]);
+    http.expectOne(r => r.url === '/api/fixed-costs').flush(costs({categories: [], upcoming: [], uncategorized: 0}));
+    fixture.detectChanges();
+    const items = Array.from(el.querySelectorAll('app-cost-suggestions .items li'));
+    expect(items.length).toBe(2);
+    expect(text(items[0])).toContain('Canone Fibra Casa');
+    expect(text(items[0])).toContain('≈ €29.90');
+    expect(text(items[0])).toContain('monthly · 12 payments');
+    expect(text(items[1])).toContain('every two months');
+
+    // ignore: gone at once, remembered by the server
+    button(items[1] as HTMLElement, 'Ignore Luce Spa').click();
+    const ignore = http.expectOne('/api/fixed-costs/suggestions/ignore');
+    expect(ignore.request.body).toEqual({key: 'luce spa', accountId: 'a1b2c3d4e5f6'});
+    ignore.flush(null);
+    fixture.detectChanges();
+    expect(el.querySelectorAll('app-cost-suggestions .items li').length).toBe(1);
+
+    // add: the form is filled with the suggestion; saved, the page reads its numbers again
+    const suggestions = fixture.debugElement.query(By.directive(CostSuggestionsComponent)).componentInstance as CostSuggestionsComponent;
+    suggestions.add(fibra as never);
+    suggestions.form.update(f => f && {...f, name: 'Internet'});
+    suggestions.accept();
+    const accept = http.expectOne('/api/fixed-costs/accept');
+    expect(accept.request.body).toEqual({name: 'Internet', categoryId: null, pattern: 'canone fibra casa',
+      accountId: 'a1b2c3d4e5f6', cadence: null});
+    accept.flush({categoryId: 3, category: 'Internet', ruleId: 9, categorized: 12});
+    http.expectOne('/api/fixed-costs/suggestions').flush([]);
+    http.expectOne(r => r.url === '/api/fixed-costs').flush(costs());
+    fixture.detectChanges();
+    expect(text(el.querySelector('app-cost-suggestions [role=status]'))).toBe('Internet is now a fixed cost (12 payments counted).');
+
+    // from a movement: found by text, its numbers taken out of the text, a cadence chosen
+    suggestions.openSearch();
+    suggestions.query = 'rifiuti';
+    suggestions.search();
+    const search = http.expectOne('/api/money-accounts/movements');
+    expect(search.request.body).toEqual({q: 'rifiuti', kind: 'OUT', limit: 20});
+    search.flush({items: [{id: 5, datetime: '2026-10-02T09:00:00', description: 'Tassa RIFIUTI 2026', amount: -180,
+      currency: 'EUR', source: 'BANK', balance: null, accountId: 'a1b2c3d4e5f6', account: 'Conto prova'}], hasMore: false});
+    fixture.detectChanges();
+    button(el, 'Use this Tassa RIFIUTI 2026').click();
+    fixture.detectChanges();
+    suggestions.form.update(f => f && {...f, name: 'Immondizia', cadence: 'ANNUAL'});
+    suggestions.accept();
+    const fromMovement = http.expectOne('/api/fixed-costs/accept');
+    expect(fromMovement.request.body).toEqual({name: 'Immondizia', categoryId: null, pattern: 'Tassa RIFIUTI',
+      accountId: 'a1b2c3d4e5f6', cadence: 'ANNUAL'});
+    fromMovement.flush({categoryId: 4, category: 'Immondizia', ruleId: 10, categorized: 1});
+    http.expectOne('/api/fixed-costs/suggestions').flush([]);
+    http.expectOne(r => r.url === '/api/fixed-costs').flush(costs());
+    fixture.detectChanges();
   });
 
   it('rules page: a category with its error next to the field, a rule saved, delete asks first, apply after a preview', async () => {

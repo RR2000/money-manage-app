@@ -8,6 +8,8 @@
     <a class="btn" routerLink="/costs/rules"><app-icon name="tag"/>{{ 'costs.rules' | t }}</a>
   </app-page-header>
 
+  <app-cost-suggestions (changed)="load()"/>
+
   @if (state() === 'ready' && data(); as d) {
     <div class="sum3">
       <div class="tile">
