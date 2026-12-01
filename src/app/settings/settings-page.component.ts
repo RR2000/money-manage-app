@@ -107,6 +107,10 @@ const LINK_ERRORS: Record<string, MessageKey> = {
                   <span class="sso-mark" aria-hidden="true">r</span>{{ 'sso.link' | t }}</button>
               </div>
             }
+            @if (a.apiAccess) {
+              <!-- API access with raoulrondinella.dev tokens: managed and revoked there, nothing to do here -->
+              <p class="hint api-access">{{ (a.oidcLinked ? 'sso.api.linked' : 'sso.api.unlinked') | t }}</p>
+            }
           }
           <div aria-live="polite">
             @if (linkBusy()) {

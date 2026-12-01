@@ -161,6 +161,21 @@ describe('Settings', () => {
       expect(el.querySelector('button.sso-button')).toBeTruthy();
     });
 
+    it('API access: a line under the link when the server has it, none otherwise', () => {
+      const linked = open();
+      http.expectOne('/api/account').flush({...base, oidc: true, oidcLinked: true, oidcCanUnlink: true, apiAccess: true});
+      linked.fixture.detectChanges();
+      expect(text(linked.el.querySelector('.api-access'))).toContain('API access: scripts with a raoulrondinella.dev token');
+      const unlinked = open();
+      http.expectOne('/api/account').flush({...base, oidc: true, oidcLinked: false, apiAccess: true});
+      unlinked.fixture.detectChanges();
+      expect(text(unlinked.el.querySelector('.api-access'))).toBe('API access with raoulrondinella.dev tokens works once this account is linked.');
+      const off = open();
+      http.expectOne('/api/account').flush({...base, oidc: true, oidcLinked: true, oidcCanUnlink: true});
+      off.fixture.detectChanges();
+      expect(off.el.querySelector('.api-access')).toBeNull();
+    });
+
     it('linked and the only way in: no "Unlink"; a refused unlink is said', () => {
       const {fixture, el} = open();
       http.expectOne('/api/account').flush({...base, oidc: true, oidcLinked: true, oidcCanUnlink: false});

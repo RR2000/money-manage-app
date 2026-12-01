@@ -828,6 +828,8 @@ export const it: Record<MessageKey, string> = {
   'sso.error.unavailable': 'raoulrondinella.dev non risponde in questo momento: riprova tra qualche minuto.',
   'sso.error.failed': 'Collegamento a raoulrondinella.dev non riuscito: riprova.',
   'sso.error.off': 'Il collegamento a raoulrondinella.dev non e\' disponibile su questo server.',
+  'sso.api.linked': 'Accesso API: gli script con un token di raoulrondinella.dev che ha un ruolo API possono usare questo account (i token di sola lettura leggono e basta; email, collegamento e conti bancari restano qui). I token si gestiscono e si revocano su raoulrondinella.dev.',
+  'sso.api.unlinked': 'L\'accesso API con i token di raoulrondinella.dev funziona quando questo account e\' collegato.',
   'login.oidc': 'Entra con raoulrondinella.dev',
   'login.oidc.hint': 'Un solo account per tutte le app di raoulrondinella.dev.',
   'login.oidc.or': 'oppure con una password di money',
