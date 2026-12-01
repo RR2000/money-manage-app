@@ -59,8 +59,9 @@
           <ul class="items">
             @for (r of d.realEstates; track r.id) {
               <li>
-                <span class="name">{{ r.name }}</span>
-                <span class="amount">{{ money(r.currentEstimatedValue, r.currency) }}</span>
+                <a class="name" [routerLink]="['/assets/realestate', r.id]">{{ r.name }}</a>
+                <span class="amount">{{ money(r.currentEstimatedValue, r.currency) }}
+                  @if (r.valueKind === 'ESTIMATE') {<span class="sub">{{ 're.kind.ESTIMATE' | t }}</span>}</span>
                 @if (reMeta(r); as meta) {<span class="meta">{{ meta }}</span>}
                 @if (r.purchasePrice !== null || r.monthlyRent !== null || r.monthlyExpenses !== null) {
                   <dl class="facts">
@@ -75,6 +76,8 @@
                     @if (notYet(r)) {<span class="chip warn"><app-icon name="calendar"/>{{ 'assets.from' | t: {date: i18n.date(r.purchaseDate)} }}</span>}
                   </span>
                 }
+                <a class="btn small open" [routerLink]="['/assets/realestate', r.id]"><app-icon name="table"/>{{ 'assets.open' | t }}
+                  <span class="sr-only"> {{ r.name }}: {{ 'assets.open.hint' | t }}</span></a>
                 <ng-container [ngTemplateOutlet]="actions" [ngTemplateOutletContext]="{type: 'realEstate', item: r}"/>
               </li>
             }

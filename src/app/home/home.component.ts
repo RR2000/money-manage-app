@@ -108,6 +108,11 @@ export class HomeComponent implements OnInit {
       series.push({name: this.i18n.t('home.netWorth.real'), values: points.map(p => p.realTotal ?? p.total), dash: 1,
         color: 1, width: 1.5});
     }
+    // the real estate apart, when there is some: its value moves with its estimate over time
+    if (points.some(p => p.realEstate)) {
+      series.push({name: this.i18n.t('home.chart.realEstate'), values: points.map(p => p.realEstate), color: 2, dash: 2,
+        width: 1.5});
+    }
     const first = points[0];
     const last = points.at(-1);
     const aria = first && last ? this.i18n.t('home.chart', {from: this.i18n.date(first.date), to: this.i18n.date(last.date),

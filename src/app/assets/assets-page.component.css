@@ -20,6 +20,8 @@ app-page-header { margin-bottom: 0; }
   border-bottom: 1px solid var(--line); align-items: baseline; }
 .items li:last-child { border-bottom: 0; }
 .name { font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
+a.name { color: var(--accent); }
+.btn.open { grid-column: 1 / -1; justify-self: start; text-decoration: none; }
 .amount { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .amount .sub { display: block; font-size: .74rem; font-weight: 400; color: var(--muted); }
 .meta { grid-column: 1 / -1; font-size: .82rem; color: var(--muted); overflow-wrap: anywhere; min-width: 0; }

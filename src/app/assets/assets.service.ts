@@ -24,6 +24,11 @@ export interface RealEstate {
   monthlyExpenses: number | null;
   /** none written (old rows): euro */
   currency: string | null;
+  /** the share owned in percent (null: all of it), and the value of that share */
+  ownershipPercent?: number | null;
+  ownedValue?: number | null;
+  /** where today's value comes from */
+  valueKind?: 'PURCHASE' | 'MANUAL' | 'MIGRATED' | 'ESTIMATE' | null;
 }
 
 export interface OtherAsset {
@@ -186,7 +191,8 @@ export function validate(type: AssetType, d: AssetDraft, today: string): DraftEr
   set('currency', /^[A-Za-z]{3}$/.test(d.currency.trim()) ? undefined : 'assets.error.currency');
   if (type === 'realEstate') {
     set('address', d.address.trim().length > MAX_TEXT ? 'assets.error.textLong' : undefined);
-    set('value', amountError(d.value, true));
+    // a value of today, or a purchase price: the value then comes from the timeline of the property
+    set('value', amountError(d.value, isEmpty(d.purchasePrice)));
     set('purchasePrice', amountError(d.purchasePrice, false));
     set('monthlyRent', amountError(d.monthlyRent, false));
     set('monthlyExpenses', amountError(d.monthlyExpenses, false));

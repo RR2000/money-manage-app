@@ -11,6 +11,7 @@ import {AccountsPageComponent} from './accounts/accounts-page.component';
 import {AccountPageComponent} from './accounts/account-page.component';
 import {InvestmentsPageComponent} from './investments/investments-page.component';
 import {AssetsPageComponent} from './assets/assets-page.component';
+import {RealEstatePageComponent} from './assets/realestate-page.component';
 import {PlanPageComponent} from './plan/plan-page.component';
 import {MoreComponent} from './pages/more.component';
 import {HomeComponent} from './home/home.component';
@@ -41,6 +42,8 @@ export const routes: Routes = [
   {path: 'plan', component: PlanPageComponent, canActivate: [authGuard]},
   {path: 'plan/:id', component: PlanPageComponent, canActivate: [authGuard]},
   {path: 'assets', component: AssetsPageComponent, canActivate: [authGuard]},
+  // a property: its value over time, the estimate, the changes and their costs, the cadastral data
+  {path: 'assets/realestate/:id', component: RealEstatePageComponent, canActivate: [authGuard]},
   // open banking; the backend sends the browser back here with ?result=ok|error
   {path: 'banks', component: BanksComponent, canActivate: [authGuard]},
   {path: 'import', component: ImportPageComponent, canActivate: [authGuard]},
