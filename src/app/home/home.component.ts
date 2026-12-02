@@ -1,4 +1,8 @@
-import {Component, computed, effect, inject, OnInit, signal, untracked} from '@angular/core';
+import {
+  afterNextRender, Component, computed, effect, ElementRef, HostListener, inject, Injector, OnDestroy, OnInit, signal,
+  untracked, viewChild
+} from '@angular/core';
+import {DOCUMENT, NgTemplateOutlet} from '@angular/common';
 import {RouterLink} from '@angular/router';
 import {Subscription} from 'rxjs';
 import {HomeService, LatestMovement, NetWorth, STALE_PRICE_DAYS, daysSince} from './home.service';
@@ -22,13 +26,16 @@ import {PlanService, PlanSummary} from '../plan/plan.service';
 import {PlanTrackingComponent} from '../plan/plan-tracking.component';
 import {SampleDataComponent} from '../ui/sample-data.component';
 
-type Range = '6M' | '1Y' | '3Y' | 'ALL';
+type Range = '6M' | '1Y' | '3Y' | 'ALL' | 'CUSTOM';
 const RANGES: { range: Range; label: MessageKey; months: number | null }[] = [
   {range: '6M', label: 'range.6M', months: 6},
   {range: '1Y', label: 'range.1Y', months: 12},
   {range: '3Y', label: 'range.3Y', months: 36},
-  {range: 'ALL', label: 'range.ALL', months: null}
+  {range: 'ALL', label: 'range.ALL', months: null},
+  {range: 'CUSTOM', label: 'range.CUSTOM', months: null}
 ];
+/** how many years back the custom period can start */
+const CUSTOM_YEARS = 30;
 
 /** One line of "To do": icon and words (never a colour alone), and the way to deal with it. */
 export interface TodoItem {
@@ -55,25 +62,42 @@ interface Tile {
  */
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, TPipe, PageHeaderComponent, LoadStateComponent, FigureComponent, AmountComponent, ChartComponent,
+  imports: [RouterLink, NgTemplateOutlet, TPipe, PageHeaderComponent, LoadStateComponent, FigureComponent, AmountComponent, ChartComponent,
     IconComponent, SourceTagComponent, MonthBarComponent, PlanTrackingComponent, SampleDataComponent],
   templateUrl: './home.component.html',
   styleUrl: './home.component.css'
 })
-export class HomeComponent implements OnInit {
+export class HomeComponent implements OnInit, OnDestroy {
   readonly i18n = inject(I18nService);
   private service = inject(HomeService);
   private costs = inject(CostsService);
   private plans = inject(PlanService);
   readonly banking = inject(BankingService);
+  private injector = inject(Injector);
+  private document = inject(DOCUMENT);
   readonly ranges = RANGES;
 
   readonly range = signal<Range>('1Y');
+  /** the custom period, months 'YYYY-MM', both included: by default the last 12 months */
+  readonly customFrom = signal(monthOf(-11));
+  readonly customTo = signal(monthOf(0));
+  readonly edges = ['from', 'to'] as const;
+  /** the chart in a large window over the page */
+  readonly expanded = signal(false);
+  /** the height of the large chart, from the height of the window */
+  readonly expandedHeight = signal(400);
+  private expandButton = viewChild<ElementRef<HTMLButtonElement>>('expandButton');
+  private dialog = viewChild<ElementRef<HTMLElement>>('dialog');
+  /** where the pointer went down: the backdrop closes only on a click that starts and ends on it */
+  private downOnBackdrop = false;
   readonly netWorth = signal<NetWorth | null>(null);
   /** the whole net worth card (figure, tiles) */
   readonly state = signal<LoadState>('loading');
   /** only the chart, when the period changes */
-  readonly chartState = signal<LoadState>('loading');
+  private readonly chartLoad = signal<LoadState>('loading');
+  /** the chart: also empty when the period chosen has less than two points */
+  readonly chartState = computed<LoadState>(() =>
+    this.chartLoad() === 'ready' && this.points().length < 2 ? 'empty' : this.chartLoad());
   readonly movements = signal<LatestMovement[]>([]);
   readonly movementsState = signal<LoadState>('loading');
   readonly instruments = signal<Instrument[]>([]);
@@ -89,22 +113,53 @@ export class HomeComponent implements OnInit {
   readonly syncError = signal(false);
   private netWorthCall?: Subscription;
 
+  /** the points of the range on screen; a custom period ends with the last point of its last month */
+  readonly points = computed(() => {
+    const points = this.netWorth()?.points ?? [];
+    if (this.range() !== 'CUSTOM') {
+      return points;
+    }
+    const to = this.customTo();
+    return points.filter(p => p.date.substring(0, 7) <= to);
+  });
+
   readonly figure = computed(() => {
     const n = this.netWorth();
     if (!n) {
       return null;
     }
-    // the change over the range on screen: from its first point to today; none for the whole history (it starts at 0)
+    // the change over the range on screen: from its first point to its last one (today, unless a custom period ends
+    // before); none for the whole history (it starts at 0)
     if (this.range() === 'ALL') {
       return {value: n.today.total, delta: null, share: null};
     }
-    const base = n.points.length ? n.points[0] : n.before;
-    const delta = round(n.today.total - base.total);
+    const points = this.points();
+    const base = points.length ? points[0] : n.before;
+    const end = this.range() === 'CUSTOM' && points.length ? points.at(-1)! : n.today;
+    const delta = round(end.total - base.total);
     return {value: n.today.total, delta, share: base.total > 0 ? delta / base.total : null};
+  });
+
+  /** a custom period in words: "from Mar 2024 to Nov 2026" (it may end before today, so said with its months) */
+  readonly span = computed(() => this.range() !== 'CUSTOM' ? ''
+    : this.i18n.t('home.period.between', {from: this.monthText(this.customFrom()), to: this.monthText(this.customTo())}));
+
+  /** the choices of the custom period: the 12 months in the language of the app, the years from this one back */
+  readonly monthChoices = computed(() => {
+    const format = new Intl.DateTimeFormat(this.i18n.locale(), {month: 'long'});
+    return Array.from({length: 12}, (_, i) => ({value: String(i + 1).padStart(2, '0'),
+      name: format.format(new Date(2000, i, 1))}));
+  });
+  readonly yearChoices = computed(() => {
+    const year = Number(monthOf(0).substring(0, 4));
+    return Array.from({length: CUSTOM_YEARS + 1}, (_, i) => String(year - i));
   });
 
   /** how long the range on screen is: "6 months", "1 year", "3 years"; all of it: from its first point to today */
   readonly period = computed(() => {
+    if (this.range() === 'CUSTOM') {
+      return '';
+    }
     const n = this.netWorth();
     let months = RANGES.find(r => r.range === this.range())?.months ?? null;
     if (months === null) {
@@ -125,7 +180,7 @@ export class HomeComponent implements OnInit {
 
   readonly chart = computed(() => {
     const n = this.netWorth();
-    const points = n?.points ?? [];
+    const points = this.points();
     const series: ChartSeries[] = [{name: this.i18n.t('home.netWorth'), values: points.map(p => p.total), area: true,
       width: 2.5}];
     // the same in euro of today (real inflation), dashed, when the server gives it and it differs somewhere
@@ -300,11 +355,131 @@ export class HomeComponent implements OnInit {
     this.loadNetWorth(true);
   }
 
+  /**
+   * A month or a year of the custom period changed. Never after this month; a start after the end moves the end (and
+   * the other way round). Only a new start asks the server again: a new end only cuts the points already there.
+   */
+  setCustom(edge: 'from' | 'to', part: 'month' | 'year', select: HTMLSelectElement): void {
+    const [year, month] = this.edgeMonth(edge).split('-');
+    let chosen = part === 'month' ? `${year}-${select.value}` : `${select.value}-${month}`;
+    const now = monthOf(0);
+    if (chosen > now) {
+      chosen = now;
+    }
+    let from = edge === 'from' ? chosen : this.customFrom();
+    let to = edge === 'to' ? chosen : this.customTo();
+    if (from > to) {
+      if (edge === 'from') {
+        to = from;
+      } else {
+        from = to;
+      }
+    }
+    // the select shows what was kept, also when it was moved back to this month
+    select.value = part === 'month' ? chosen.substring(5) : chosen.substring(0, 4);
+    const reload = from !== this.customFrom();
+    this.customFrom.set(from);
+    this.customTo.set(to);
+    if (reload) {
+      this.loadNetWorth(true);
+    }
+  }
+
+  /** the month 'YYYY-MM' where the custom period starts or ends */
+  edgeMonth(edge: 'from' | 'to'): string {
+    return edge === 'from' ? this.customFrom() : this.customTo();
+  }
+
+  /** a month of this year after this one cannot be chosen */
+  futureMonth(edge: 'from' | 'to', month: string): boolean {
+    return `${this.edgeMonth(edge).substring(0, 4)}-${month}` > monthOf(0);
+  }
+
+  /** "Mar 2024" */
+  monthText(month: string): string {
+    return new Intl.DateTimeFormat(this.i18n.locale(), {month: 'short', year: 'numeric'})
+      .format(new Date(month + '-01T00:00:00'));
+  }
+
+  /** the chart in a large window: focus on its close button, the page under it does not scroll */
+  expand(): void {
+    this.expandedHeight.set(expandedChartHeight(this.document.defaultView?.innerHeight ?? 800));
+    this.expanded.set(true);
+    this.document.body.style.overflow = 'hidden';
+    afterNextRender(() => this.dialog()?.nativeElement.querySelector<HTMLElement>('.close')?.focus(),
+      {injector: this.injector});
+  }
+
+  /** back to the page, the focus on the button that opened the window */
+  closeExpanded(): void {
+    if (!this.expanded()) {
+      return;
+    }
+    this.expanded.set(false);
+    this.document.body.style.overflow = '';
+    this.expandButton()?.nativeElement.focus();
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    this.closeExpanded();
+  }
+
+  @HostListener('window:resize')
+  onResize(): void {
+    if (this.expanded()) {
+      this.expandedHeight.set(expandedChartHeight(this.document.defaultView?.innerHeight ?? 800));
+    }
+  }
+
+  backdropDown(event: Event): void {
+    this.downOnBackdrop = event.target === event.currentTarget;
+  }
+
+  backdropClick(event: Event): void {
+    if (this.downOnBackdrop && event.target === event.currentTarget) {
+      this.closeExpanded();
+    }
+    this.downOnBackdrop = false;
+  }
+
+  /** Tab and Shift+Tab go round the controls of the window, never to the page under it */
+  trapFocus(event: KeyboardEvent): void {
+    const dialog = this.dialog()?.nativeElement;
+    if (event.key !== 'Tab' || !dialog) {
+      return;
+    }
+    const items = Array.from(dialog.querySelectorAll<HTMLElement>(
+      'button, [href], select, input, textarea, summary, [tabindex]:not([tabindex="-1"])'))
+      .filter(e => !(e as HTMLButtonElement).disabled);
+    if (!items.length) {
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = this.document.activeElement;
+    if (event.shiftKey && (active === first || active === dialog)) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  ngOnDestroy(): void {
+    if (this.expanded()) {
+      this.document.body.style.overflow = '';
+    }
+  }
+
   /** `chartOnly`: the figure and the tiles stay on screen, only the chart waits */
   loadNetWorth(chartOnly = false): void {
     const months = RANGES.find(r => r.range === this.range())?.months ?? null;
     let from: string | null = null;
-    if (months !== null) {
+    if (this.range() === 'CUSTOM') {
+      from = this.customFrom() + '-01';
+    } else if (months !== null) {
       const d = new Date();
       d.setMonth(d.getMonth() - months);
       from = isoDay(d);
@@ -312,19 +487,19 @@ export class HomeComponent implements OnInit {
     if (!chartOnly || !this.netWorth()) {
       this.state.set('loading');
     }
-    this.chartState.set('loading');
+    this.chartLoad.set('loading');
     this.netWorthCall?.unsubscribe();
     this.netWorthCall = this.service.netWorth(from).subscribe({
       next: answer => {
         this.netWorth.set(answer);
         this.state.set(this.empty() ? 'empty' : 'ready');
-        this.chartState.set(answer.points.length > 1 ? 'ready' : 'empty');
+        this.chartLoad.set('ready');
       },
       error: () => {
         if (this.state() === 'loading') {
           this.state.set('error');
         }
-        this.chartState.set('error');
+        this.chartLoad.set('error');
       }
     });
   }
@@ -428,4 +603,15 @@ export class HomeComponent implements OnInit {
 
 function round(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+/** the month 'YYYY-MM' that is `offset` months from this one */
+function monthOf(offset: number, now = new Date()): string {
+  const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/** the large chart fills the window under its title, its period and its figure; a low window (phone on its side) less */
+export function expandedChartHeight(windowHeight: number): number {
+  return Math.max(180, Math.round(windowHeight - (windowHeight < 500 ? 190 : 290)));
 }

@@ -16,24 +16,17 @@
     <section class="card" [attr.aria-label]="'home.netWorth' | t">
       <div class="card-head">
         <span class="label">{{ 'home.netWorth' | t }}</span>
-        <div class="ranges" role="group" [attr.aria-label]="'range.label' | t">
-          @for (r of ranges; track r.range) {
-            <button type="button" [attr.aria-pressed]="range() === r.range" (click)="setRange(r.range)">{{ r.label | t }}</button>
+        <div class="tools">
+          <ng-container *ngTemplateOutlet="rangeChoice"/>
+          @if (state() === 'ready') {
+            <button #expandButton type="button" class="btn square" aria-haspopup="dialog" (click)="expand()"
+                    [attr.aria-label]="'home.expand' | t" [title]="'home.expand' | t"><app-icon name="expand"/></button>
           }
         </div>
       </div>
-      @if (state() === 'ready' && figure(); as f) {
-        <app-figure [value]="f.value" [currency]="netWorth()!.currency" [delta]="f.delta" [deltaShare]="f.share"
-                    [period]="period()" [decimals]="0"/>
-        @if (excludedText()) {
-          <p class="note"><app-icon name="info"/><span>{{ excludedText() }}</span></p>
-        }
-        @if (chartState() === 'ready') {
-          <app-chart [labels]="chart().labels" [series]="chart().series" [height]="220" [legend]="chart().series.length > 1"
-                     [currency]="netWorth()!.currency" [ariaLabel]="chart().aria"/>
-        } @else {
-          <app-load-state [state]="chartState()" shape="chart" (retry)="loadNetWorth(true)"/>
-        }
+      <ng-container *ngTemplateOutlet="customChoice"/>
+      @if (state() === 'ready' && figure()) {
+        <ng-container *ngTemplateOutlet="netWorthView; context: {height: 220}"/>
       } @else {
         <app-load-state [state]="state()" shape="chart" [emptyText]="'home.noData' | t" (retry)="loadNetWorth()">
           <a class="btn primary" routerLink="/import"><app-icon name="import"/>{{ 'nav.import' | t }}</a>
@@ -146,4 +139,76 @@
     }
   </section>
 
+  <!-- the chart in a large window over the page: Esc, the X or a click outside close it -->
+  @if (expanded()) {
+    <div class="overlay" (pointerdown)="backdropDown($event)" (click)="backdropClick($event)">
+      <div #dialog class="dialog" role="dialog" aria-modal="true" aria-labelledby="home-expanded-title" tabindex="-1"
+           (keydown)="trapFocus($event)">
+        <div class="dialog-head">
+          <h2 id="home-expanded-title">{{ 'home.netWorth' | t }}</h2>
+          <ng-container *ngTemplateOutlet="rangeChoice"/>
+          <button type="button" class="btn square close" (click)="closeExpanded()"
+                  [attr.aria-label]="'home.expanded.close' | t" [title]="'home.expanded.close' | t"><app-icon name="close"/></button>
+        </div>
+        <ng-container *ngTemplateOutlet="customChoice"/>
+        @if (state() === 'ready' && figure()) {
+          <ng-container *ngTemplateOutlet="netWorthView; context: {height: expandedHeight()}"/>
+        } @else {
+          <app-load-state [state]="state()" shape="chart" (retry)="loadNetWorth()"/>
+        }
+      </div>
+    </div>
+  }
 </div>
+
+<!-- the periods of the net worth, in the card and in the large window -->
+<ng-template #rangeChoice>
+  <div class="ranges" role="group" [attr.aria-label]="'range.label' | t">
+    @for (r of ranges; track r.range) {
+      <button type="button" [attr.aria-pressed]="range() === r.range" (click)="setRange(r.range)">{{ r.label | t }}</button>
+    }
+  </div>
+</ng-template>
+
+<!-- a period chosen by month: from a month to a month, both included -->
+<ng-template #customChoice>
+  @if (range() === 'CUSTOM') {
+    <div class="custom">
+      @for (edge of edges; track edge) {
+        <fieldset>
+          <legend>{{ (edge === 'from' ? 'range.from' : 'range.to') | t }}</legend>
+          <div class="pair">
+            <select [attr.aria-label]="'range.month' | t" (change)="setCustom(edge, 'month', $any($event.target))">
+              @for (m of monthChoices(); track m.value) {
+                <option [value]="m.value" [selected]="m.value === edgeMonth(edge).substring(5)"
+                        [disabled]="futureMonth(edge, m.value)">{{ m.name }}</option>
+              }
+            </select>
+            <select [attr.aria-label]="'range.year' | t" (change)="setCustom(edge, 'year', $any($event.target))">
+              @for (y of yearChoices(); track y) {
+                <option [value]="y" [selected]="y === edgeMonth(edge).substring(0, 4)">{{ y }}</option>
+              }
+            </select>
+          </div>
+        </fieldset>
+      }
+    </div>
+  }
+</ng-template>
+
+<!-- the figure with its change over the period, and the chart -->
+<ng-template #netWorthView let-height="height">
+  @if (figure(); as f) {
+    <app-figure [value]="f.value" [currency]="netWorth()!.currency" [delta]="f.delta" [deltaShare]="f.share"
+                [period]="period()" [span]="span()" [decimals]="0"/>
+  }
+  @if (excludedText()) {
+    <p class="note"><app-icon name="info"/><span>{{ excludedText() }}</span></p>
+  }
+  @if (chartState() === 'ready') {
+    <app-chart [labels]="chart().labels" [series]="chart().series" [height]="height" [legend]="chart().series.length > 1"
+               [currency]="netWorth()!.currency" [ariaLabel]="chart().aria"/>
+  } @else {
+    <app-load-state [state]="chartState()" shape="chart" (retry)="loadNetWorth(true)"/>
+  }
+</ng-template>

@@ -2,7 +2,7 @@ import {TestBed} from '@angular/core/testing';
 import {provideHttpClient} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {provideRouter} from '@angular/router';
-import {HomeComponent} from './home.component';
+import {expandedChartHeight, HomeComponent} from './home.component';
 import {daysSince, LatestMovement, NetWorth, NetWorthPoint} from './home.service';
 import {BankingService, BankLink} from '../banks/banking.service';
 import {Instrument} from '../instruments/instruments.component';
@@ -156,6 +156,142 @@ describe('Home', () => {
     six.flush(netWorth());
     fixture.detectChanges();
     expect(text(el.querySelector('app-figure .delta'))).toContain('in 6 months');
+  });
+
+  it('a custom period by month: asks from its first month, cuts at its last one, the change between the two', () => {
+    const fixture = open();
+    const el: HTMLElement = fixture.nativeElement;
+    netWorthCall().flush(netWorth());
+    latestCall().flush([]);
+    flushInstruments([]);
+    flushCosts();
+    fixture.detectChanges();
+    expect(el.querySelector('.custom')).toBeNull();
+
+    const custom = Array.from(el.querySelectorAll<HTMLButtonElement>('.ranges button')).find(b => text(b) === 'Custom')!;
+    custom.click();
+    fixture.detectChanges();
+    expect(custom.getAttribute('aria-pressed')).toBe('true');
+    // by default the last 12 months, this one included
+    const start = new Date();
+    start.setDate(1);
+    start.setMonth(start.getMonth() - 11);
+    const first = netWorthCall();
+    expect(first.request.params.get('from')).toBe(isoDay(start).substring(0, 8) + '01');
+    first.flush(netWorth());
+    fixture.detectChanges();
+
+    const fieldsets = Array.from(el.querySelectorAll('.custom fieldset'));
+    expect(fieldsets.map(f => text(f.querySelector('legend')))).toEqual(['From', 'To']);
+    const [fromMonth, fromYear, toMonth, toYear] = Array.from(el.querySelectorAll<HTMLSelectElement>('.custom select'));
+    expect(fromMonth.getAttribute('aria-label')).toBe('Month');
+    expect(fromYear.getAttribute('aria-label')).toBe('Year');
+    const choose = (select: HTMLSelectElement, value: string) => {
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    };
+    const year = new Date().getFullYear();
+    // a new start asks again
+    choose(fromMonth, '03');
+    netWorthCall().flush(netWorth());
+    choose(fromYear, String(year - 2));
+    const call = netWorthCall();
+    expect(call.request.params.get('from')).toBe(`${year - 2}-03-01`);
+    // a new end only cuts the points already there
+    choose(toYear, String(year - 1));
+    choose(toMonth, '06');
+    http.expectNone(r => r.url === '/api/net-worth');
+
+    const today = point(isoDay(new Date()), 130000);
+    call.flush(netWorth({today, points: [point(`${year - 2}-03-01`, 100000), point(`${year - 2}-12-31`, 104000),
+      point(`${year - 1}-06-30`, 112000), point(`${year - 1}-07-31`, 115000), today]}));
+    fixture.detectChanges();
+    expect(text(el.querySelector('app-figure .big'))).toBe('€130,000');
+    expect(text(el.querySelector('app-figure .delta'))).toBe(
+      `+⁠€12,000 from Mar ${year - 2} to Jun ${year - 1} (+12%)`);
+    const i18n = TestBed.inject(I18nService);
+    expect(el.querySelector('app-chart canvas')?.getAttribute('aria-label'))
+      .toContain(`to ${i18n.date(`${year - 1}-06-30`)}`);
+
+    // an end before the start moves the start with it
+    choose(toYear, String(year - 3));
+    expect(fromYear.value).toBe(String(year - 3));
+    expect(fromMonth.value).toBe('06');
+    netWorthCall().flush(netWorth({points: [point(`${year - 3}-06-01`, 90000), point(`${year - 3}-06-30`, 91000)]}));
+    fixture.detectChanges();
+    expect(text(el.querySelector('app-figure .delta'))).toContain(`from Jun ${year - 3} to Jun ${year - 3}`);
+  });
+
+  it('the chart in a large window: a labelled modal dialog, Tab stays inside, Esc, X and the backdrop close it', () => {
+    const fixture = open();
+    const el: HTMLElement = fixture.nativeElement;
+    netWorthCall().flush(netWorth());
+    latestCall().flush([]);
+    flushInstruments([]);
+    flushCosts();
+    fixture.detectChanges();
+    const expand = el.querySelector<HTMLButtonElement>('button[aria-haspopup=dialog]')!;
+    expect(expand.getAttribute('aria-label')).toBe('Expand the chart');
+    expect(el.querySelector('[role=dialog]')).toBeNull();
+
+    const openDialog = () => {
+      expand.click();
+      fixture.detectChanges();
+      return el.querySelector<HTMLElement>('[role=dialog]')!;
+    };
+    let dialog = openDialog();
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(text(document.getElementById(dialog.getAttribute('aria-labelledby')!))).toBe('Net worth');
+    const close = dialog.querySelector<HTMLButtonElement>('button.close')!;
+    expect(close.getAttribute('aria-label')).toBe('Close the chart');
+    expect(document.activeElement).toBe(close);
+    expect(document.body.style.overflow).toBe('hidden');
+    // the same periods, the same figure, the chart larger
+    expect(dialog.querySelectorAll('.ranges button').length).toBe(5);
+    expect(text(dialog.querySelector('app-figure .delta'))).toContain('in 1 year');
+    expect(dialog.querySelector('app-chart canvas')).toBeTruthy();
+
+    // Tab from the last control goes back to the first one, Shift+Tab from the first to the last
+    const focusable = Array.from(dialog.querySelectorAll<HTMLElement>('button, select, summary'));
+    focusable.at(-1)!.focus();
+    dialog.dispatchEvent(new KeyboardEvent('keydown', {key: 'Tab', bubbles: true}));
+    expect(document.activeElement).toBe(focusable[0]);
+    dialog.dispatchEvent(new KeyboardEvent('keydown', {key: 'Tab', shiftKey: true, bubbles: true}));
+    expect(document.activeElement).toBe(focusable.at(-1));
+
+    // Esc: closed, the focus back on the button that opened it
+    document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+    fixture.detectChanges();
+    expect(el.querySelector('[role=dialog]')).toBeNull();
+    expect(document.activeElement).toBe(expand);
+    expect(document.body.style.overflow).toBe('');
+
+    // the X
+    dialog = openDialog();
+    dialog.querySelector<HTMLButtonElement>('button.close')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[role=dialog]')).toBeNull();
+    expect(document.activeElement).toBe(expand);
+
+    // a click inside does not close it, a click on the backdrop does
+    dialog = openDialog();
+    dialog.dispatchEvent(new Event('pointerdown', {bubbles: true}));
+    dialog.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[role=dialog]')).toBeTruthy();
+    const overlay = el.querySelector<HTMLElement>('.overlay')!;
+    overlay.dispatchEvent(new Event('pointerdown', {bubbles: true}));
+    overlay.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[role=dialog]')).toBeNull();
+    expect(document.activeElement).toBe(expand);
+  });
+
+  it('the large chart fills the window, less on a low one', () => {
+    expect(expandedChartHeight(900)).toBe(610);
+    expect(expandedChartHeight(390)).toBe(200);
+    expect(expandedChartHeight(300)).toBe(180);
   });
 
   it('to do: consents about to end, failed syncs, prices that stopped; "Sync now" reloads', () => {
