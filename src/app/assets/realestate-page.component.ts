@@ -13,7 +13,7 @@ import {IconComponent} from '../ui/icon.component';
 import {ChartComponent, ChartSeries} from '../ui/chart.component';
 import {ChangeFormComponent} from './change-form.component';
 import {Candidate, Change, ChangeDraft, changeDraftOf, CHANGE_FIELDS, CoefficientCode, Details, emptyChange, Factor,
-  OMI_MAP_URL, OMI_SEARCH_URL, optionKey, OwnFactor, PointKind, PROPERTY_SERVER_ERRORS, PropertyDraft, propertyDraftOf,
+  OMI_MAP_URL, OMI_SEARCH_URL, OmiSettings, OmiZone, optionKey, OwnFactor, PointKind, PROPERTY_SERVER_ERRORS, PropertyDraft, propertyDraftOf,
   PropertyErrors, RealEstateService, semesterOf, validateProperty, valueSeries} from './realestate.service';
 
 const KIND_KEYS: Record<PointKind, MessageKey> = {
@@ -104,6 +104,13 @@ export class RealEstatePageComponent implements OnInit, OnDestroy {
   costDraft = {amount: null as number | null, paidOn: '', note: ''};
   quoteDraft = {year: 0, half: 1, minPerM2: null as number | null, maxPerM2: null as number | null, zone: ''};
   readonly quoteOpen = signal(false);
+  /** reading the quotes from the site: the settings being edited, the zones found, the types and conditions */
+  readonly omiOpen = signal(false);
+  omiDraft: OmiSettings = {province: null, zone: null, band: null, type: null, condition: 'NORMALE', auto: false};
+  readonly omiZones = signal<OmiZone[] | null>(null);
+  readonly omiTypes = signal<string[]>([]);
+  readonly omiConditions = signal<string[]>(['NORMALE', 'OTTIMO', 'SCADENTE']);
+  readonly omiBusy = signal<'' | 'zones' | 'fetch' | 'save'>('');
   valuationDraft = {valuedOn: '', value: null as number | null, note: ''};
   readonly valuationOpen = signal(false);
   readonly propertyEdit = signal<PropertyDraft | null>(null);
@@ -113,6 +120,7 @@ export class RealEstatePageComponent implements OnInit, OnDestroy {
   readonly factorsOpen = signal(false);
 
   readonly property = computed(() => this.data()?.realEstate ?? null);
+  readonly hasAutoQuotes = computed(() => !!this.data()?.quotes.some(q => q.source === 'OMI_AUTO'));
   readonly currency = computed(() => this.property()?.currency || 'EUR');
   readonly share = computed(() => this.property()?.ownershipPercent ?? null);
 
@@ -440,6 +448,111 @@ export class RealEstatePageComponent implements OnInit, OnDestroy {
       },
       error: err => this.failed(err)
     });
+  }
+
+  // --- reading the OMI quotes from the site
+
+  openOmi(): void {
+    const p = this.property();
+    if (!p) {
+      return;
+    }
+    this.omiDraft = {province: p.omiProvince ?? null, zone: p.omiZone ?? null, band: p.omiBand ?? null,
+      type: p.omiType ?? null, condition: p.omiCondition ?? 'NORMALE', auto: !!p.omiAuto};
+    this.omiZones.set(p.omiZone ? [{id: '', code: p.omiZone, band: p.omiBand ?? ''}] : null);
+    this.error.set('');
+    this.omiOpen.set(true);
+    if (!this.omiTypes().length) {
+      this.service.omiOptions().subscribe({
+        next: o => {
+          this.omiTypes.set(o.types);
+          this.omiConditions.set(o.conditions);
+        },
+        error: () => this.omiTypes.set([])
+      });
+    }
+  }
+
+  /** the zones of the municipality in the newest semester, read from the site (needs province and municipality code) */
+  loadOmiZones(): void {
+    const province = (this.omiDraft.province ?? '').trim().toUpperCase();
+    const municipality = this.property()?.municipalityCode ?? '';
+    if (!/^[A-Z]{2}$/.test(province) || !municipality) {
+      this.error.set(this.i18n.t('re.omiAuto.needPlace'));
+      return;
+    }
+    this.omiBusy.set('zones');
+    this.error.set('');
+    this.service.omiZones(province, municipality).subscribe({
+      next: zones => {
+        this.omiBusy.set('');
+        this.omiZones.set(zones);
+      },
+      error: err => {
+        this.omiBusy.set('');
+        this.failed(err);
+      }
+    });
+  }
+
+  pickOmiZone(code: string): void {
+    const zone = this.omiZones()?.find(z => z.code === code);
+    this.omiDraft = {...this.omiDraft, zone: code || null, band: zone?.band ?? null};
+  }
+
+  saveOmi(thenFetch: boolean): void {
+    this.omiBusy.set('save');
+    this.error.set('');
+    const body: OmiSettings = {...this.omiDraft, province: (this.omiDraft.province ?? '').trim().toUpperCase() || null};
+    this.service.putOmiSettings(this.id(), body).subscribe({
+      next: () => {
+        this.omiOpen.set(false);
+        if (thenFetch) {
+          this.fetchOmi();
+        } else {
+          this.omiBusy.set('');
+          this.done('re.omiAuto.saved');
+        }
+      },
+      error: err => {
+        this.omiBusy.set('');
+        this.failed(err);
+      }
+    });
+  }
+
+  /** reads now the semesters missing; it takes a few seconds a semester */
+  fetchOmi(): void {
+    this.omiBusy.set('fetch');
+    this.error.set('');
+    this.status.set(this.i18n.t('re.omiAuto.reading'));
+    this.service.fetchOmi(this.id()).subscribe({
+      next: r => {
+        this.omiBusy.set('');
+        if (r.status === 'OK') {
+          this.done(r.added === 1 ? 're.omiAuto.added.one' : 're.omiAuto.added', {count: r.added});
+        } else {
+          this.status.set('');
+          this.error.set(this.omiStatusText(r.status));
+          this.load(true);
+        }
+      },
+      error: err => {
+        this.omiBusy.set('');
+        this.status.set('');
+        this.failed(err);
+      }
+    });
+  }
+
+  /** the outcome of the last reading, in words */
+  omiStatusText(status: string | null | undefined): string {
+    if (!status) {
+      return '';
+    }
+    const key = `re.omiAuto.status.${status.startsWith('HTTP_') ? 'HTTP' : status}`;
+    return this.i18n.has(key) ? this.i18n.t(key as MessageKey, {code: status}) : this.i18n.t('re.omiAuto.status.other',
+      {code: status});
   }
 
   // --- valuations

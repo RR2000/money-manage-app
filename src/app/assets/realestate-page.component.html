@@ -241,11 +241,80 @@
           </span>
         </form>
       }
+      <!-- reading the quotes from the Agenzia delle Entrate site -->
+      <div class="omi-auto">
+        @if (property(); as p) {
+          <p class="small">
+            @if (p.omiAuto) {
+              <span class="chip good"><app-icon name="sync"/>{{ 're.omiAuto.on' | t }}</span>
+            } @else {
+              <span class="chip">{{ 're.omiAuto.off' | t }}</span>
+            }
+            @if (p.omiZone) {
+              {{ 're.omiAuto.where' | t: {province: p.omiProvince ?? '–', zone: p.omiZone, band: p.omiBand ?? '–',
+                type: p.omiType ?? '–', condition: p.omiCondition ?? 'NORMALE'} }}
+            }
+          </p>
+          @if (p.omiCheckedAt) {
+            <p class="muted small">{{ 're.omiAuto.checked' | t: {date: i18n.dateTime(p.omiCheckedAt)} }}
+              {{ omiStatusText(p.omiStatus) }}</p>
+          }
+        }
+        @if (omiOpen()) {
+          <form class="sub-card inline-form" (ngSubmit)="saveOmi(false)" novalidate>
+            <h3>{{ 're.omiAuto.title' | t }}</h3>
+            <label>{{ 're.omiAuto.province' | t }}
+              <input name="omiProvince" maxlength="2" autocomplete="off" [(ngModel)]="omiDraft.province"
+                     [placeholder]="'re.omiAuto.provincePlaceholder' | t"></label>
+            <label>{{ 're.omiAuto.zone' | t }}
+              <select name="omiZone" [ngModel]="omiDraft.zone ?? ''" (ngModelChange)="pickOmiZone($event)">
+                <option value="">–</option>
+                @for (z of omiZones() ?? []; track z.code) {
+                  <option [value]="z.code">{{ z.code }} · {{ z.band }}</option>
+                }
+              </select></label>
+            <span class="buttons">
+              <button type="button" class="btn" (click)="loadOmiZones()" [disabled]="omiBusy() !== ''">
+                <app-icon name="search"/>{{ (omiBusy() === 'zones' ? 'common.wait' : 're.omiAuto.loadZones') | t }}</button>
+            </span>
+            <label>{{ 're.omiAuto.type' | t }}
+              <select name="omiType" [(ngModel)]="omiDraft.type">
+                <option [ngValue]="null">–</option>
+                @for (t of omiTypes(); track t) {
+                  <option [ngValue]="t">{{ t }}</option>
+                }
+              </select></label>
+            <label>{{ 're.omiAuto.condition' | t }}
+              <select name="omiCondition" [(ngModel)]="omiDraft.condition">
+                @for (c of omiConditions(); track c) {
+                  <option [ngValue]="c">{{ c }}</option>
+                }
+              </select></label>
+            <label class="wide check"><input type="checkbox" name="omiAuto" [(ngModel)]="omiDraft.auto">
+              {{ 're.omiAuto.switch' | t }}</label>
+            <p class="wide muted small">{{ 're.omiAuto.hint' | t }}</p>
+            <span class="buttons">
+              <button type="submit" class="btn primary" [disabled]="omiBusy() !== ''">{{ (omiBusy() === 'save' ? 'common.wait' : 'common.save') | t }}</button>
+              <button type="button" class="btn" (click)="saveOmi(true)" [disabled]="omiBusy() !== ''">{{ 're.omiAuto.saveAndRead' | t }}</button>
+              <button type="button" class="btn" (click)="omiOpen.set(false)">{{ 'common.cancel' | t }}</button>
+            </span>
+          </form>
+        } @else {
+          <span class="buttons">
+            <button type="button" class="btn small" (click)="openOmi()"><app-icon name="settings"/>{{ 're.omiAuto.edit' | t }}</button>
+            @if (property()?.omiZone && property()?.omiType) {
+              <button type="button" class="btn small" (click)="fetchOmi()" [disabled]="omiBusy() !== ''">
+                <app-icon name="sync"/>{{ (omiBusy() === 'fetch' ? 're.omiAuto.readingShort' : 're.omiAuto.readNow') | t }}</button>
+            }
+          </span>
+        }
+      </div>
       @if (d.quotes.length) {
         <ul class="rows">
           @for (q of d.quotes; track q.start) {
             <li>
-              <span class="name">{{ semesterLabel(q.year, q.half) }}@if (q.zone) { · {{ 're.omi.zoneShort' | t: {zone: q.zone} }}}</span>
+              <span class="name">{{ semesterLabel(q.year, q.half) }}@if (q.zone) { · {{ 're.omi.zoneShort' | t: {zone: q.zone} }}}
+                @if (q.source === 'OMI_AUTO') {<span class="chip">{{ 're.omiAuto.fromSite' | t }}</span>}</span>
               <span class="amount">{{ i18n.money(q.minPerM2, currency(), 0) }} – {{ i18n.money(q.maxPerM2, currency(), 0) }}/m²</span>
               <span class="acts">
                 <button type="button" class="btn small" (click)="openQuote(q.year, q.half)"><app-icon name="edit"/>{{ 'assets.edit' | t }}</button>
@@ -259,6 +328,9 @@
             </li>
           }
         </ul>
+        @if (hasAutoQuotes()) {
+          <p class="note"><app-icon name="info"/><span>{{ 're.omiAuto.attribution' | t }}</span></p>
+        }
       } @else {
         <p class="muted">{{ 're.omi.none' | t }}</p>
       }
