@@ -232,8 +232,9 @@ export class AssetsPageComponent implements OnInit, OnDestroy {
   /** "Car or motorbike · estimate of 1 Aug 2026" */
   otherMeta(o: OtherAsset): string {
     if (o.givenText && o.given !== null && o.given !== undefined) {
-      return join([this.kindLabel(o.kind), this.i18n.t('assets.credit.sums', {given: this.money(o.given, o.currency),
-        repaid: this.money(o.repaid ?? 0, o.currency), left: this.money(o.value, o.currency)})]);
+      const sums = {given: this.money(o.given, o.currency), repaid: this.money(o.repaid ?? 0, o.currency),
+        left: this.money(o.value, o.currency), interest: this.money(o.interestCovered ?? 0, o.currency)};
+      return join([this.kindLabel(o.kind), this.i18n.t(o.followsDebtId ? 'assets.credit.sums.loan' : 'assets.credit.sums', sums)]);
     }
     const debt = o.followsDebtId ? this.data()?.debts.find(d => d.id === o.followsDebtId) : undefined;
     if (debt) {

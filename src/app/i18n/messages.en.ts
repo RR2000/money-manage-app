@@ -521,6 +521,7 @@ export const en = {
   'assets.error.followsText': 'Write texts of at least 3 characters, separated by |, up to 500 characters.',
   'assets.error.disbursed': 'The money arrives before the first instalment.',
   'assets.credit.sums': 'given {given} · repaid {repaid} · left {left}',
+  'assets.credit.sums.loan': 'given {given} · principal repaid {repaid} · left {left} (interest covered: {interest})',
   'assets.realEstate.none': 'No property yet.',
   'assets.other.none': 'No other asset yet: a car, gold, money in another currency, money lent.',
   'assets.debts.none': 'No debt recorded.',

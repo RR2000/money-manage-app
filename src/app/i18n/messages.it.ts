@@ -523,6 +523,7 @@ export const it: Record<MessageKey, string> = {
   'assets.error.followsText': 'Scrivi testi di almeno 3 caratteri, separati da |, fino a 500 caratteri.',
   'assets.error.disbursed': 'I soldi arrivano prima della prima rata.',
   'assets.credit.sums': 'dati {given} · restituiti {repaid} · restano {left}',
+  'assets.credit.sums.loan': 'dati {given} · capitale restituito {repaid} · restano {left} (interessi coperti: {interest})',
   'assets.realEstate.none': 'Nessun immobile.',
   'assets.other.none': 'Nessun altro bene: un\'auto, oro, soldi in un\'altra valuta, soldi prestati.',
   'assets.debts.none': 'Nessun debito registrato.',
