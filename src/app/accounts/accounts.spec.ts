@@ -8,6 +8,8 @@ import {AccountDetail, Movement, MoneyAccount} from './accounts.service';
 import {MovementsComponent} from './movements.component';
 import {DeleteAccountComponent} from './delete-account.component';
 import {I18nService} from '../i18n/i18n.service';
+import {By} from '@angular/platform-browser';
+import {DerivedAccountsComponent} from './derived-accounts.component';
 
 // made-up data only
 function account(overrides: Partial<MoneyAccount> = {}): MoneyAccount {
@@ -47,6 +49,8 @@ describe('Accounts', () => {
     http.expectOne('/api/money-accounts').flush([account(),
       account({id: '0123456789ab', name: 'Risparmi', balance: 8000, linked: true, rows: 1})]);
     fixture.detectChanges();
+    http.expectOne('/api/derived-accounts').flush([]);
+    fixture.detectChanges();
     const links = Array.from(el.querySelectorAll('.list a'));
     expect(links.map(a => a.getAttribute('href'))).toEqual(['/accounts/a1b2c3d4e5f6', '/accounts/0123456789ab']);
     expect(links[0].textContent).toContain('€1,520.50');
@@ -54,6 +58,45 @@ describe('Accounts', () => {
     expect(links[1].textContent).toContain('bank');
     expect(links[1].textContent).toContain('1 movement');
     expect(el.querySelector('.tile')?.textContent).toContain('€9,520.50');
+  });
+
+  it('savings rebuilt from transfers: listed with what they do, created from a form, a real balance set', () => {
+    const fixture = TestBed.createComponent(AccountsPageComponent);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const deposit = {id: 7, name: 'Deposito', accountId: '0123456789ab', sourceAccount: 'Conto vecchio',
+      sourceAccountId: 'a1b2c3d4e5f6', patterns: ['savings'], annualRate: 2.25, openingBalance: 1000,
+      openingDate: '2026-01-01', currency: 'EUR', balance: 1520, transfers: 4, estimatedInterest: 20,
+      realBalances: [{id: 1, day: '2026-11-30', balance: 1500}]};
+    http.expectOne('/api/money-accounts').flush([account(),
+      account({id: '0123456789ab', name: 'Deposito', balance: 1520, derived: true, rows: 9})]);
+    fixture.detectChanges();
+    http.expectOne('/api/derived-accounts').flush([deposit]);
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.list a')[1].textContent).toContain('rebuilt');
+    const item = el.querySelector('app-derived-accounts .items li') as HTMLElement;
+    expect(item.textContent).toContain('from Conto vecchio');
+    expect(item.textContent).toContain('4 transfers');
+    expect(item.textContent).toContain('2.25% a year');
+    expect(item.textContent).toContain('real balance on');
+
+    // a new one: only the accounts that are not rebuilt can be the source
+    buttons(el, 'New')[0].click();
+    fixture.detectChanges();
+    const options = Array.from(el.querySelectorAll('#der-source option')).map(o => o.textContent?.trim());
+    expect(options).toEqual(['Conto vecchio']);
+    const derived = fixture.debugElement.query(By.directive(DerivedAccountsComponent)).componentInstance as DerivedAccountsComponent;
+    derived.form.update(f => f && {...f, name: 'Pocket', rate: '1,5'});
+    derived.save();
+    const create = http.expectOne('/api/derived-accounts');
+    expect(create.request.method).toBe('POST');
+    expect(create.request.body).toEqual({name: 'Pocket', sourceAccount: 'Conto vecchio', patterns: ['savings'],
+      annualRate: 1.5, openingBalance: null, openingDate: null});
+    create.flush({...deposit, id: 8, name: 'Pocket', transfers: 2});
+    http.expectOne('/api/derived-accounts').flush([deposit]);
+    http.expectOne('/api/money-accounts').flush([account()]);
+    fixture.detectChanges();
+    expect(el.querySelector('app-derived-accounts [role=status]')?.textContent).toContain('Pocket created: 2 transfers found.');
   });
 
   it('no account yet: says so with the way to import; a failure has Retry', () => {
@@ -228,7 +271,10 @@ describe('Accounts', () => {
     fixture.detectChanges();
     http.expectOne('/api/money-accounts').flush([account()]);
     fixture.detectChanges();
+    http.expectOne('/api/derived-accounts').flush([]);
+    fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('h1')?.textContent).toBe('Conti');
+    expect(fixture.nativeElement.textContent).toContain('Risparmi ricostruiti dai trasferimenti');
     expect(fixture.nativeElement.querySelector('.list')?.textContent).toContain('120 movimenti');
   });
 

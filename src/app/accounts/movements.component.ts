@@ -85,6 +85,12 @@ let lists = 0;
                   <a class="acc" [routerLink]="['/accounts', m.accountId]">{{ m.account }}</a>
                 }
                 <app-source-tag [source]="m.source"/>
+                @if (m.derivedKind === 'INTEREST') {
+                  <span class="tag est">{{ 'movements.estimated' | t }}</span>
+                } @else if (m.internalTransfer) {
+                  <span class="tag">{{ 'movements.transfer' | t }}</span>
+                }
+                @if (m.source !== 'DERIVED' && !m.internalTransfer) {
                 <button type="button" class="cat" [class.none]="!m.category" [attr.aria-expanded]="open() === m.id"
                         (click)="toggle(m.id)">
                   <app-icon name="tag"/>
@@ -96,6 +102,7 @@ let lists = 0;
                   }
                   <span class="sr-only"> - {{ 'movements.change' | t }} {{ m.description }}</span>
                 </button>
+                }
               </span>
               @if (open() === m.id) {
                 <app-assign [target]="{id: m.id, description: m.description, amount: m.amount, categoryId: m.categoryId ?? null}"
@@ -154,6 +161,9 @@ let lists = 0;
     .cat.none { border-style: dashed; color: var(--muted); }
     .cat[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
     .cat .by { color: var(--muted); }
+    .tag { display: inline-flex; align-items: center; font-size: .72rem; line-height: 1.6; border-radius: 5px;
+      padding: 0 6px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+    .tag.est { font-style: italic; border-style: dashed; }
     .cat .by::before { content: '· '; }
     .more { justify-self: center; }
   `]

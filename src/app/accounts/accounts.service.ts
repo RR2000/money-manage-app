@@ -20,6 +20,8 @@ export interface MoneyAccount {
   linked: boolean;
   balance: number | null;
   currency: string;
+  /** a derived savings account: rebuilt from the transfers of another account */
+  derived?: boolean;
 }
 
 /** GET /api/money-accounts/{id} */
@@ -52,6 +54,43 @@ export interface Movement {
   categoryId?: number | null;
   category?: string | null;
   categorySource?: 'RULE' | 'MANUAL' | null;
+  /** a move between two own accounts (a derived savings account's transfer): not spending, not income */
+  internalTransfer?: boolean;
+  /** a row of a derived savings account: the mirror of a transfer, estimated interest, a correction, the opening */
+  derivedKind?: 'MIRROR' | 'INTEREST' | 'CORRECTION' | 'OPENING' | null;
+}
+
+/** A derived savings account (GET /api/derived-accounts): a pocket the bank does not share, rebuilt from transfers. */
+export interface DerivedAccount {
+  id: number;
+  name: string;
+  /** ids of the pages of the account and of its source */
+  accountId: string;
+  sourceAccount: string;
+  sourceAccountId: string;
+  /** a transfer's description contains one of these (any case) */
+  patterns: string[];
+  /** yearly interest in %, null: none */
+  annualRate: number | null;
+  openingBalance: number | null;
+  openingDate: string | null;
+  currency: string;
+  balance: number;
+  /** transfers found in the source */
+  transfers: number;
+  /** the estimated interest added so far */
+  estimatedInterest: number;
+  /** the real balances given (a correction on each day) */
+  realBalances: { id: number; day: string; balance: number }[];
+}
+
+export interface DerivedAccountRequest {
+  name: string;
+  sourceAccount: string;
+  patterns: string[];
+  annualRate: number | null;
+  openingBalance: number | null;
+  openingDate: string | null;
 }
 
 export interface MovementPage {
@@ -102,6 +141,33 @@ export class AccountsService {
   movements(id: string, query: MovementQuery): Observable<MovementPage> {
     const url = id ? `/api/money-accounts/${encodeURIComponent(id)}/movements` : '/api/money-accounts/movements';
     return this.http.post<MovementPage>(url, query).pipe(timeout(CALL_TIMEOUT_MS));
+  }
+
+  derived(): Observable<DerivedAccount[]> {
+    return this.http.get<DerivedAccount[]>('/api/derived-accounts').pipe(timeout(CALL_TIMEOUT_MS));
+  }
+
+  createDerived(request: DerivedAccountRequest): Observable<DerivedAccount> {
+    return this.http.post<DerivedAccount>('/api/derived-accounts', request).pipe(timeout(CALL_TIMEOUT_MS));
+  }
+
+  updateDerived(id: number, request: DerivedAccountRequest): Observable<DerivedAccount> {
+    return this.http.put<DerivedAccount>(`/api/derived-accounts/${id}`, request).pipe(timeout(CALL_TIMEOUT_MS));
+  }
+
+  deleteDerived(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/derived-accounts/${id}`).pipe(timeout(CALL_TIMEOUT_MS));
+  }
+
+  /** the real balance at the end of a day (today if null): a correction is added on that day */
+  setDerivedBalance(id: number, day: string | null, balance: number): Observable<DerivedAccount> {
+    return this.http.post<DerivedAccount>(`/api/derived-accounts/${id}/balance`, {day, balance})
+      .pipe(timeout(CALL_TIMEOUT_MS));
+  }
+
+  deleteDerivedBalance(id: number, balanceId: number): Observable<DerivedAccount> {
+    return this.http.delete<DerivedAccount>(`/api/derived-accounts/${id}/balance/${balanceId}`)
+      .pipe(timeout(CALL_TIMEOUT_MS));
   }
 
   delete(name: string, confirm: string): Observable<{ name: string; rows: number }> {
