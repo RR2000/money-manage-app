@@ -2,7 +2,7 @@ import {TestBed} from '@angular/core/testing';
 import {provideHttpClient} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {CryptoPageComponent} from './crypto-page.component';
-import {CryptoImportResult, CryptoOverview} from './crypto.service';
+import {CryptoImportResult, CryptoOverview, CryptoWallets} from './crypto.service';
 
 // made-up data only
 function overview(extra: Partial<CryptoOverview> = {}): CryptoOverview {
@@ -15,6 +15,9 @@ function overview(extra: Partial<CryptoOverview> = {}): CryptoOverview {
     sources: ['REVOLUT'],
     prices: {source: 'CoinGecko', fetchedAt: '2026-12-02T05:50:00Z', lastError: null}, ...extra};
 }
+
+// the wallets box below the holdings (crypto-wallets.spec.ts): none here
+const NO_WALLETS: CryptoWallets = {enabled: true, historyConfigured: false, chains: ['BSC'], assets: ['BNB'], wallets: []};
 
 function result(extra: Partial<CryptoImportResult> = {}): CryptoImportResult {
   return {dryRun: true, source: 'REVOLUT', rows: 8, existing: 0, fresh: 8,
@@ -37,6 +40,7 @@ describe('Crypto page', () => {
   it('the totals, the holdings by exchange and where the prices come from', () => {
     const fixture = TestBed.createComponent(CryptoPageComponent);
     fixture.detectChanges();
+    http.expectOne('/api/crypto/wallets').flush(NO_WALLETS);
     http.expectOne('/api/crypto').flush(overview());
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
@@ -52,6 +56,7 @@ describe('Crypto page', () => {
   it('nothing yet: the sentence and the import box; a check, then only the new rows added', () => {
     const fixture = TestBed.createComponent(CryptoPageComponent);
     fixture.detectChanges();
+    http.expectOne('/api/crypto/wallets').flush(NO_WALLETS);
     http.expectOne('/api/crypto').flush(overview({holdings: [], history: [], sources: [],
       totals: {value: 0, cost: 0, unrealised: 0, realised: 0, income: 0}}));
     fixture.detectChanges();
@@ -75,13 +80,14 @@ describe('Crypto page', () => {
     real.flush(result({dryRun: false, added: 8}));
     http.expectOne('/api/crypto').flush(overview());
     fixture.detectChanges();
-    expect(text(el.querySelector('[role=status]'))).toBe('8 rows added.');
+    expect(text(el.querySelector('[aria-labelledby=crypto-import] [role=status]'))).toBe('8 rows added.');
     expect(el.querySelectorAll('.items li').length).toBe(2);
   });
 
   it('a file of an exchange it cannot read says why', () => {
     const fixture = TestBed.createComponent(CryptoPageComponent);
     fixture.detectChanges();
+    http.expectOne('/api/crypto/wallets').flush(NO_WALLETS);
     http.expectOne('/api/crypto').flush(overview());
     const page = fixture.componentInstance;
     page.picked({0: new File(['x'], 'statement.csv'), length: 1, item: () => null} as unknown as FileList);

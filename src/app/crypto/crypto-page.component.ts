@@ -7,16 +7,17 @@ import {LoadState, LoadStateComponent} from '../ui/load-state.component';
 import {IconComponent} from '../ui/icon.component';
 import {ChartComponent, ChartSeries} from '../ui/chart.component';
 import {apiErrorCode} from '../i18n/api-errors';
+import {CryptoWalletsComponent} from './crypto-wallets.component';
 import {CRYPTO_SOURCES, CryptoImportResult, CryptoOverview, CryptoService} from './crypto.service';
 
 /**
  * /crypto: the crypto held at each exchange or app, its value in euro over time, what it cost, the gains (unrealised
  * and realised) and the income of rewards; and the file of an exchange merged in (first a check, then only the rows
- * not there yet are added). Prices are read by the server once a day.
+ * not there yet are added); the watch-only wallets (BSC), read by the server. Prices are read by the server once a day.
  */
 @Component({
   selector: 'app-crypto-page',
-  imports: [TPipe, PageHeaderComponent, LoadStateComponent, IconComponent, ChartComponent],
+  imports: [TPipe, PageHeaderComponent, LoadStateComponent, IconComponent, ChartComponent, CryptoWalletsComponent],
   template: `
     <div class="page">
       <app-page-header [title]="'crypto.title' | t" [subtitle]="'crypto.subtitle' | t"/>
@@ -60,6 +61,8 @@ import {CRYPTO_SOURCES, CryptoImportResult, CryptoOverview, CryptoService} from 
       } @else {
         <section class="card"><app-load-state [state]="state()" [emptyText]="'crypto.empty' | t" (retry)="load()"/></section>
       }
+
+      <app-crypto-wallets (changed)="load()"/>
 
       <section class="card" aria-labelledby="crypto-import">
         <h2 id="crypto-import">{{ 'crypto.import' | t }}</h2>

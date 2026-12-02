@@ -10,6 +10,7 @@ export const DEMO_ERRORS: Record<string, MessageKey> = {
   'DEMO_NO_EMAIL': 'demo.blocked.email',
   'DEMO_NO_SSO': 'demo.blocked.sso',
   'DEMO_NO_PRICES': 'demo.blocked.prices',
+  'DEMO_NO_WALLETS': 'demo.blocked.wallets',
   'DEMO_UPLOAD_TOO_LARGE': 'demo.blocked.upload',
   'DEMO_LIMIT_IP': 'demo.error.ip',
   'DEMO_FULL': 'demo.error.full'
