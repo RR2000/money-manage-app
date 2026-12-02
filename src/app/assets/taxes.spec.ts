@@ -4,7 +4,7 @@ import {HttpTestingController, provideHttpClientTesting} from '@angular/common/h
 import {provideRouter} from '@angular/router';
 import {AssetsPageComponent} from './assets-page.component';
 import {AssetsAnswer} from './assets.service';
-import {liabilityStatus, TaxesOverview, TaxLiability} from './taxes.service';
+import {liabilityProvisional, liabilityStatus, TaxesOverview, TaxLiability} from './taxes.service';
 import {I18nService} from '../i18n/i18n.service';
 
 // made-up data only
@@ -68,7 +68,9 @@ describe('Taxes on realised gains', () => {
     expect(text(rows[0].querySelector('.amount'))).toBe('−⁠€18.20 to pay: €18.20');
     expect(text(rows[0].querySelector('.meta'))).toBe('gains €120.00, losses −⁠€50.00, net €70.00 at 26% · 2 sales');
     expect(text(rows[0].querySelector('.payoff'))).toBe('The year is not over: due on 30 Jun 2027, with the tax return (F24)');
-    expect(text(rows[1].querySelector('.name'))).toBe('Taxes on 2026 gains: crypto');
+    // the crypto taxes of the current year are provisional (said in words, not only a style)
+    expect(text(rows[1].querySelector('.name'))).toBe('Taxes on 2026 gains: crypto, provisional');
+    expect(text(rows[0].querySelector('.name .tag'))).toBe('');
     expect(text(rows[1].querySelector('.meta'))).toContain('at 33%');
     // no empty "no debt" box when the only debts are taxes
     expect(text(el)).not.toContain('No debt recorded.');
@@ -153,6 +155,57 @@ describe('Taxes on realised gains', () => {
     expect(text(el.querySelector('app-load-state'))).toContain('No property, asset or debt yet');
   });
 
+  function cryptoOverview(rule: Partial<NonNullable<TaxesOverview['cryptoRule']>> = {}): TaxesOverview {
+    return overview({
+      cryptoRule: {cryptoToEmt: true, cryptoToOtherStable: true, set: false,
+        agenzia: {cryptoToEmt: true, cryptoToOtherStable: true}, differsOnEmt: false,
+        assets: [{asset: 'BTC', assetClass: 'CRYPTO'}, {asset: 'USDT', assetClass: 'OTHER_STABLECOIN'}], ...rule},
+      cryptoOperations: [
+        {year: 2026, operation: 'CRYPTO_TO_CRYPTO', taxable: false, count: 3, value: 750, cost: 600, gains: 150, losses: 0,
+          net: 150},
+        {year: 2026, operation: 'CRYPTO_TO_EUR', taxable: true, count: 1, value: 250, cost: 200, gains: 50, losses: 0, net: 50},
+        {year: 2025, operation: 'CRYPTO_TO_EUR', taxable: true, count: 9, value: 1, cost: 1, gains: 0, losses: 0, net: 0}]
+    });
+  }
+
+  it('the crypto rule: the sure cases in words, two switches, the disposals of the year by kind', () => {
+    const fixture = open([liability()], cryptoOverview());
+    const el: HTMLElement = fixture.nativeElement;
+    const box = el.querySelector('app-tax-regimes fieldset.crypto') as HTMLElement;
+    expect(text(box.querySelector('legend'))).toBe('Which crypto exchanges are taxable');
+    expect(text(box.querySelector('.sure'))).toContain('Never: crypto exchanged for other crypto');
+    const boxes = Array.from(box.querySelectorAll<HTMLInputElement>('input[type=checkbox]'));
+    expect(boxes.length).toBe(2);
+    expect(boxes.every(b => b.checked)).toBe(true);
+    // each box is named by its label
+    expect(text(boxes[1].closest('label'))).toContain('other stablecoins (USDT, BUSD...) and back: uncertain');
+    expect(box.querySelector('.differs')).toBeNull();
+    const ops = Array.from(el.querySelectorAll('app-tax-regimes ul.ops li')).map(li => text(li));
+    expect(text(el.querySelector('app-tax-regimes .ops-head'))).toBe('Crypto disposals in 2026');
+    expect(ops).toEqual(['Crypto into crypto: 3 · result +⁠€150.00 · not taxable',
+      'Crypto sold for euro: 1 · result +⁠€50.00 · taxable']);
+
+    // only to euro: both off, saved at once; the note says it differs from the Agenzia's reading
+    boxes[0].checked = false;
+    boxes[0].dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    const put = http.expectOne('/api/taxes/crypto-rule');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({cryptoToEmt: false, cryptoToOtherStable: true});
+    put.flush({...cryptoOverview().cryptoRule, cryptoToEmt: false, set: true, differsOnEmt: true});
+    http.expectOne('/api/assets').flush(answer([liability()]));
+    http.expectOne('/api/taxes').flush(cryptoOverview({cryptoToEmt: false, set: true, differsOnEmt: true}));
+    fixture.detectChanges();
+    expect(text(el.querySelector('app-tax-regimes .differs'))).toContain('circular 30/E of 2023');
+    expect(el.querySelector<HTMLInputElement>('app-tax-regimes input[name=cryptoToEmt]')!.checked).toBe(false);
+  });
+
+  it('no crypto source: no crypto rule', () => {
+    const fixture = open([liability()], {...cryptoOverview(),
+      regimes: [{source: 'DEGIRO', category: 'SECURITIES', regime: 'DECLARATIVE', set: false}]});
+    expect(fixture.nativeElement.querySelector('app-tax-regimes fieldset.crypto')).toBeNull();
+  });
+
   it('no source of sales: no taxes section', () => {
     const fixture = open([], overview({regimes: []}));
     expect(fixture.nativeElement.querySelector('app-tax-regimes section')).toBeNull();
@@ -165,5 +218,13 @@ describe('Taxes on realised gains', () => {
       .toBe('L\'anno non e\' finito: da pagare il 30 giu 2027, con la dichiarazione (F24)');
     expect(liabilityStatus(i18n, liability({state: 'DUE', dueDate: '2026-06-30'}), '2026-12-02'))
       .toEqual({text: 'Scadute il 30 giu 2026: non ancora pagate', warn: true});
+    expect(i18n.t('taxes.crypto.differs')).toContain('L\'Agenzia delle Entrate');
+  });
+
+  it('only the crypto taxes of the current year, not paid, are provisional', () => {
+    expect(liabilityProvisional(liability({category: 'CRYPTO'}), '2026-12-02')).toBe(true);
+    expect(liabilityProvisional(liability({category: 'CRYPTO', year: 2025}), '2026-12-02')).toBe(false);
+    expect(liabilityProvisional(liability({category: 'CRYPTO', state: 'PAID'}), '2026-12-02')).toBe(false);
+    expect(liabilityProvisional(liability(), '2026-12-02')).toBe(false);
   });
 });

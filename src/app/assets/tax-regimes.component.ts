@@ -4,12 +4,14 @@ import {TPipe} from '../i18n/t.pipe';
 import {MessageKey} from '../i18n/messages.en';
 import {LoadState, LoadStateComponent} from '../ui/load-state.component';
 import {IconComponent} from '../ui/icon.component';
-import {TAX_REGIMES, TaxesService, TaxRegime, TaxRegimeView} from './taxes.service';
+import {CryptoOperationTotal, CryptoRuleView, TAX_REGIMES, TaxesService, TaxRegime, TaxRegimeView} from './taxes.service';
 
 /**
  * The taxes on realised gains, on the assets page: the regime of every source of sales (the broker, each crypto
  * exchange or wallet) and the rules. Declarative: the user pays with the tax return, the liability is created;
- * administered: the broker withholds, nothing is owed. A change saves at once and asks the page to read again.
+ * administered: the broker withholds, nothing is owed. With crypto: which exchanges into stablecoins are taxable (the
+ * sure cases are said in words), with a note when the choice differs from the Agenzia's reading, and the disposals of
+ * the year by kind. A change saves at once and asks the page to read again.
  */
 @Component({
   selector: 'app-tax-regimes',
@@ -39,6 +41,32 @@ import {TAX_REGIMES, TaxesService, TaxRegime, TaxRegimeView} from './taxes.servi
             <p class="err" role="alert"><app-icon name="error"/><span>{{ error() }}</span></p>
           }
           <p class="note"><app-icon name="info"/><span>{{ 'taxes.rules' | t }}</span></p>
+          @if (cryptoRule(); as rule) {
+            <fieldset class="crypto" [disabled]="savingRule()">
+              <legend>{{ 'taxes.crypto.title' | t }}</legend>
+              <p class="sure">{{ 'taxes.crypto.sure' | t }}</p>
+              <label class="check"><input type="checkbox" name="cryptoToEmt" [checked]="rule.cryptoToEmt"
+                                          (change)="setRule($any($event.target).checked, rule.cryptoToOtherStable)">
+                <span>{{ 'taxes.crypto.emt' | t }}</span></label>
+              <label class="check"><input type="checkbox" name="cryptoToOtherStable" [checked]="rule.cryptoToOtherStable"
+                                          (change)="setRule(rule.cryptoToEmt, $any($event.target).checked)">
+                <span>{{ 'taxes.crypto.other' | t }}</span></label>
+              @if (rule.differsOnEmt) {
+                <p class="differs"><app-icon name="warn"/><span>{{ 'taxes.crypto.differs' | t }}</span></p>
+              }
+            </fieldset>
+            @if (operations().length) {
+              <h3 class="ops-head">{{ 'taxes.crypto.year' | t: {year: year()} }}</h3>
+              <ul class="ops">
+                @for (o of operations(); track o.operation + o.taxable) {
+                  <li>
+                    <span class="op">{{ operationLabel(o) }}<span class="sr-only">: </span></span>
+                    <span class="op-meta">{{ operationMeta(o) }}</span>
+                  </li>
+                }
+              </ul>
+            }
+          }
         } @else {
           <app-load-state [state]="state()" (retry)="load()"/>
         }
@@ -58,6 +86,19 @@ import {TAX_REGIMES, TaxesService, TaxRegime, TaxRegimeView} from './taxes.servi
     .note { display: flex; gap: 6px; align-items: flex-start; margin: 8px 0 0; font-size: .82rem; color: var(--muted);
       --icon-size: 15px; }
     .err { display: flex; gap: 6px; align-items: center; margin: 8px 0 0; color: var(--bad); font-weight: 600; }
+    .crypto { margin: 14px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+    .crypto legend { font-weight: 700; padding: 0 4px; }
+    .sure { margin: 0 0 8px; font-size: .85rem; color: var(--muted); }
+    .check { display: flex; flex-direction: row; gap: 8px; align-items: flex-start; padding: 4px 0; }
+    .check input { margin-top: 3px; flex: none; }
+    .differs { display: flex; gap: 6px; align-items: flex-start; margin: 8px 0 0; font-size: .85rem; --icon-size: 15px; }
+    .ops-head { margin: 14px 0 4px; font-size: .95rem; }
+    .ops { list-style: none; margin: 0; padding: 0; }
+    .ops li { display: flex; flex-wrap: wrap; gap: 2px 12px; justify-content: space-between; padding: 6px 0;
+      border-bottom: 1px solid var(--line); }
+    .ops li:last-child { border-bottom: 0; }
+    .op { overflow-wrap: anywhere; min-width: 0; }
+    .op-meta { font-size: .85rem; color: var(--muted); }
   `
 })
 export class TaxRegimesComponent implements OnInit {
@@ -68,6 +109,11 @@ export class TaxRegimesComponent implements OnInit {
   readonly regimeChoices = TAX_REGIMES;
 
   readonly regimes = signal<TaxRegimeView[]>([]);
+  /** shown when there is crypto */
+  readonly cryptoRule = signal<CryptoRuleView | null>(null);
+  readonly operations = signal<CryptoOperationTotal[]>([]);
+  readonly year = signal<number>(new Date().getFullYear());
+  readonly savingRule = signal(false);
   readonly state = signal<LoadState>('loading');
   readonly saving = signal<string | null>(null);
   readonly error = signal<string | null>(null);
@@ -81,6 +127,11 @@ export class TaxRegimesComponent implements OnInit {
     this.service.overview().subscribe({
       next: o => {
         this.regimes.set(o.regimes ?? []);
+        const crypto = (o.regimes ?? []).some(r => r.category === 'CRYPTO');
+        this.cryptoRule.set(crypto ? o.cryptoRule ?? null : null);
+        const year = Number(o.today.slice(0, 4));
+        this.year.set(year);
+        this.operations.set((o.cryptoOperations ?? []).filter(x => x.year === year));
         this.state.set(o.regimes?.length ? 'ready' : 'empty');
       },
       error: () => this.state.set('error')
@@ -103,6 +154,36 @@ export class TaxRegimesComponent implements OnInit {
         this.regimes.update(list => [...list]);
       }
     });
+  }
+
+  /** both switches saved at once; then the liabilities and the list of the year are read again */
+  setRule(cryptoToEmt: boolean, cryptoToOtherStable: boolean): void {
+    this.savingRule.set(true);
+    this.error.set(null);
+    this.service.setCryptoRule(cryptoToEmt, cryptoToOtherStable).subscribe({
+      next: saved => {
+        this.savingRule.set(false);
+        this.cryptoRule.set(saved);
+        this.changed.emit();
+        this.load();
+      },
+      error: err => {
+        this.savingRule.set(false);
+        this.error.set(err?.status === 0 ? this.i18n.t('common.unreachable') : this.i18n.t('common.failed'));
+        // the boxes show the rule saved, not the one refused
+        this.cryptoRule.update(r => r ? {...r} : r);
+      }
+    });
+  }
+
+  operationLabel(o: CryptoOperationTotal): string {
+    return this.i18n.t(('taxes.crypto.op.' + o.operation) as MessageKey);
+  }
+
+  /** "2 · net €50.00 · taxable" */
+  operationMeta(o: CryptoOperationTotal): string {
+    return this.i18n.t('taxes.crypto.opMeta', {count: o.count, net: this.i18n.signedMoney(o.net, 'EUR', 2),
+      taxable: this.i18n.t(o.taxable ? 'taxes.crypto.taxable' : 'taxes.crypto.notTaxable')});
   }
 
   categoryLabel(r: TaxRegimeView): string {

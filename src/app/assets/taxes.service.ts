@@ -50,6 +50,37 @@ export interface LatentTaxes {
   total: number;
 }
 
+export type CryptoAssetClass = 'FIAT' | 'CRYPTO' | 'EMT_STABLECOIN' | 'OTHER_STABLECOIN';
+export type CryptoOperation = 'CRYPTO_TO_EUR' | 'STABLE_TO_EUR' | 'CRYPTO_TO_EMT' | 'CRYPTO_TO_OTHER_STABLE'
+  | 'CRYPTO_TO_CRYPTO' | 'STABLE_TO_CRYPTO' | 'STABLE_TO_STABLE';
+
+/**
+ * Which crypto exchanges the user counts as taxable, beyond the sure cases (to euro: always; between crypto: never):
+ * with e-money tokens (USDC, EURC...) and with the other stablecoins (USDT, BUSD...: uncertain). `set`: chosen by the
+ * user, else the Agenzia's reading (`agenzia`); `differsOnEmt`: e-money tokens not taxable here, unlike that reading.
+ */
+export interface CryptoRuleView {
+  cryptoToEmt: boolean;
+  cryptoToOtherStable: boolean;
+  set: boolean;
+  agenzia: { cryptoToEmt: boolean; cryptoToOtherStable: boolean };
+  differsOnEmt: boolean;
+  assets: { asset: string; assetClass: CryptoAssetClass }[];
+}
+
+/** the crypto disposals of a year of one kind of operation, taxable or not: what they realised (or would have) */
+export interface CryptoOperationTotal {
+  year: number;
+  operation: CryptoOperation;
+  taxable: boolean;
+  count: number;
+  value: number;
+  cost: number;
+  gains: number;
+  losses: number;
+  net: number;
+}
+
 /** GET /api/taxes */
 export interface TaxesOverview {
   today: string;
@@ -58,6 +89,8 @@ export interface TaxesOverview {
   open: number;
   regimes: TaxRegimeView[];
   latent: LatentTaxes;
+  cryptoRule?: CryptoRuleView | null;
+  cryptoOperations?: CryptoOperationTotal[];
 }
 
 @Injectable({providedIn: 'root'})
@@ -70,6 +103,11 @@ export class TaxesService {
 
   setRegime(source: string, regime: TaxRegime): Observable<TaxRegimeView> {
     return this.http.put<TaxRegimeView>(`/api/taxes/regimes/${encodeURIComponent(source)}`, {regime})
+      .pipe(timeout(CALL_TIMEOUT_MS));
+  }
+
+  setCryptoRule(cryptoToEmt: boolean, cryptoToOtherStable: boolean): Observable<CryptoRuleView> {
+    return this.http.put<CryptoRuleView>('/api/taxes/crypto-rule', {cryptoToEmt, cryptoToOtherStable})
       .pipe(timeout(CALL_TIMEOUT_MS));
   }
 
@@ -89,6 +127,14 @@ export class TaxesService {
 /** "Taxes on 2026 gains: securities" */
 export function liabilityName(i18n: I18nService, l: TaxLiability): string {
   return i18n.t('taxes.name', {year: l.year, category: i18n.t(('taxes.category.' + l.category) as MessageKey)});
+}
+
+/**
+ * The crypto taxes of the current year are provisional: the year is not over and how exchanges into stablecoins are
+ * taxed is a choice of the user (with the accountant).
+ */
+export function liabilityProvisional(l: TaxLiability, today: string): boolean {
+  return l.category === 'CRYPTO' && l.state !== 'PAID' && String(l.year) === today.slice(0, 4);
 }
 
 /** "gains €120.00, losses −€50.00, net €70.00 at 26% · 2 sales" */
