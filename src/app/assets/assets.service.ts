@@ -39,6 +39,8 @@ export interface OtherAsset {
   currency: string;
   /** the day of the estimate: in the net worth from then on; null = on every day */
   valuedOn: string | null;
+  /** a credit worth what is left of this debt on every day (money lent on with the same plan) */
+  followsDebtId?: number | null;
 }
 
 /**
@@ -61,6 +63,11 @@ export interface Debt {
   monthlyPayment: number | null;
   endDate: string | null;
   payoff: Payoff;
+  /** the plan of an instalment loan: borrowed, first instalment, instalments; with it `balance` is computed by day */
+  principal?: number | null;
+  firstPayment?: string | null;
+  payments?: number | null;
+  planned?: boolean;
 }
 
 /** what counts today in one currency; debts are negative; net = the three together */
@@ -99,11 +106,17 @@ export interface AssetDraft {
   // other asset (value above)
   kind: OtherKind;
   valuedOn: string;
+  /** a credit that follows a debt; null: none */
+  followsDebtId: number | null;
   // debt
   balance: number | null;
   annualRate: number | null;
   monthlyPayment: number | null;
   endDate: string;
+  // the plan of a debt (all or none)
+  principal: number | null;
+  firstPayment: string;
+  payments: number | null;
 }
 
 export type DraftField = keyof AssetDraft;
@@ -115,8 +128,8 @@ const MAX_AMOUNT = 1_000_000_000_000;
 
 export function emptyDraft(): AssetDraft {
   return {name: '', currency: 'EUR', address: '', purchaseDate: '', purchasePrice: null, value: null, monthlyRent: null,
-    monthlyExpenses: null, kind: 'VEHICLE', valuedOn: '', balance: null, annualRate: null, monthlyPayment: null,
-    endDate: ''};
+    monthlyExpenses: null, kind: 'VEHICLE', valuedOn: '', followsDebtId: null, balance: null, annualRate: null,
+    monthlyPayment: null, endDate: '', principal: null, firstPayment: '', payments: null};
 }
 
 export function draftOf(type: AssetType, item: RealEstate | OtherAsset | Debt): AssetDraft {
@@ -129,11 +142,12 @@ export function draftOf(type: AssetType, item: RealEstate | OtherAsset | Debt): 
       value: r.currentEstimatedValue, monthlyRent: r.monthlyRent, monthlyExpenses: r.monthlyExpenses});
   } else if (type === 'other') {
     const o = item as OtherAsset;
-    Object.assign(d, {kind: o.kind, value: o.value, valuedOn: o.valuedOn ?? ''});
+    Object.assign(d, {kind: o.kind, value: o.value, valuedOn: o.valuedOn ?? '', followsDebtId: o.followsDebtId ?? null});
   } else {
     const debt = item as Debt;
     Object.assign(d, {balance: debt.balance, annualRate: debt.annualRate, monthlyPayment: debt.monthlyPayment,
-      endDate: debt.endDate ?? ''});
+      endDate: debt.endDate ?? '', principal: debt.principal ?? null, firstPayment: debt.firstPayment ?? '',
+      payments: debt.payments ?? null});
   }
   return d;
 }
@@ -199,10 +213,25 @@ export function validate(type: AssetType, d: AssetDraft, today: string): DraftEr
     set('purchaseDate', dateError(d.purchaseDate, today, false));
   } else if (type === 'other') {
     set('kind', OTHER_KINDS.includes(d.kind) ? undefined : 'assets.error.kind');
-    set('value', amountError(d.value, true));
-    set('valuedOn', dateError(d.valuedOn, today, true));
+    if (d.followsDebtId !== null) {
+      set('followsDebtId', d.kind === 'RECEIVABLE' ? undefined : 'assets.error.follows');
+    } else {
+      set('value', amountError(d.value, true));
+      set('valuedOn', dateError(d.valuedOn, today, true));
+    }
   } else {
-    set('balance', amountError(d.balance, true));
+    const plan = [!isEmpty(d.principal), d.firstPayment !== '', !isEmpty(d.payments)];
+    const planned = plan.every(x => x);
+    if (plan.some(x => x) && (!planned || isEmpty(d.monthlyPayment))) {
+      set('principal', 'assets.error.plan');
+    }
+    if (planned) {
+      set('principal', amountError(d.principal, true));
+      const n = Number(d.payments);
+      set('payments', !Number.isInteger(n) || n < 1 || n > 600 ? 'assets.error.payments' : undefined);
+      set('firstPayment', dateError(d.firstPayment, today, false));
+    }
+    set('balance', amountError(d.balance, !planned));
     set('monthlyPayment', amountError(d.monthlyPayment, false));
     if (!isEmpty(d.annualRate)) {
       const rate = Number(d.annualRate);
@@ -225,6 +254,10 @@ export const SERVER_ERRORS: Record<string, { key: MessageKey; field: DraftField 
   AMOUNT_REQUIRED: {key: 'assets.error.amounts', field: null},
   AMOUNT_RANGE: {key: 'assets.error.amounts', field: null},
   DATE_RANGE: {key: 'assets.error.dates', field: null},
+  PLAN_INCOMPLETE: {key: 'assets.error.plan', field: 'principal'},
+  PLAN_PAYMENTS: {key: 'assets.error.payments', field: 'payments'},
+  FOLLOWS_KIND: {key: 'assets.error.follows', field: 'followsDebtId'},
+  FOLLOWS_DEBT: {key: 'assets.error.follows', field: 'followsDebtId'},
   TOO_MANY: {key: 'assets.error.tooMany', field: null}
 };
 
@@ -241,10 +274,13 @@ export function requestOf(type: AssetType, d: AssetDraft): Record<string, unknow
       monthlyExpenses: num(d.monthlyExpenses)};
   }
   if (type === 'other') {
-    return {...common, kind: d.kind, value: num(d.value), valuedOn: d.valuedOn || null};
+    return d.followsDebtId !== null ? {...common, kind: d.kind, followsDebtId: d.followsDebtId}
+      : {...common, kind: d.kind, value: num(d.value), valuedOn: d.valuedOn || null};
   }
+  const planned = !isEmpty(d.principal) && d.firstPayment !== '' && !isEmpty(d.payments);
   return {...common, balance: num(d.balance), annualRate: num(d.annualRate), monthlyPayment: num(d.monthlyPayment),
-    endDate: d.endDate || null};
+    endDate: d.endDate || null, principal: planned ? num(d.principal) : null, firstPayment: planned ? d.firstPayment : null,
+    payments: planned ? num(d.payments) : null};
 }
 
 const URLS: Record<AssetType, string> = {

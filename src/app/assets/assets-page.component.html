@@ -44,7 +44,7 @@
 
     @if (form(); as f) {
       <section class="card form-card" [attr.aria-label]="'assets.form' | t">
-        <app-asset-form [target]="f" [today]="today()" (saved)="saved($event)" (cancelled)="closeForm()"/>
+        <app-asset-form [target]="f" [today]="today()" [debts]="data()?.debts ?? []" (saved)="saved($event)" (cancelled)="closeForm()"/>
       </section>
     }
 

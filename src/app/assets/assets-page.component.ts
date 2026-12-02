@@ -231,6 +231,10 @@ export class AssetsPageComponent implements OnInit, OnDestroy {
 
   /** "Car or motorbike · estimate of 1 Aug 2026" */
   otherMeta(o: OtherAsset): string {
+    const debt = o.followsDebtId ? this.data()?.debts.find(d => d.id === o.followsDebtId) : undefined;
+    if (debt) {
+      return join([this.kindLabel(o.kind), this.i18n.t('assets.followsDebt', {debt: debt.name})]);
+    }
     return join([this.kindLabel(o.kind), o.valuedOn ? this.i18n.t('assets.valuedOn', {date: this.i18n.date(o.valuedOn)})
       : this.i18n.t('assets.valuedOn.none')]);
   }
@@ -239,7 +243,8 @@ export class AssetsPageComponent implements OnInit, OnDestroy {
   debtMeta(d: Debt): string {
     return join([
       d.monthlyPayment === null ? '' : this.i18n.t('assets.payment', {amount: this.money(d.monthlyPayment, d.currency)}),
-      d.annualRate === null ? '' : this.i18n.t('assets.rate', {rate: this.i18n.number(d.annualRate, 0, 3)})
+      d.annualRate === null ? '' : this.i18n.t('assets.rate', {rate: this.i18n.number(d.annualRate, 0, 3)}),
+      d.planned ? this.i18n.t('assets.planned') : ''
     ]);
   }
 }

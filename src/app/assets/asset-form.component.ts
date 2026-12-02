@@ -6,7 +6,7 @@ import {I18nService} from '../i18n/i18n.service';
 import {TPipe} from '../i18n/t.pipe';
 import {MessageKey} from '../i18n/messages.en';
 import {IconComponent} from '../ui/icon.component';
-import {ASSET_TYPES, AssetDraft, AssetsService, AssetType, DraftErrors, DraftField, emptyDraft, OTHER_KINDS,
+import {Debt, ASSET_TYPES, AssetDraft, AssetsService, AssetType, DraftErrors, DraftField, emptyDraft, OTHER_KINDS,
   SERVER_ERRORS, validate} from './assets.service';
 
 /** what the form is opened on: a new one of a type, or one that is there (id) */
@@ -115,6 +115,21 @@ const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'JPY', 'SEK', 'NOK', 'DKK', 'PLN
             </select>
             @if (errors().kind; as e) {<p class="ferr" [id]="uid + '-kind-err'"><app-icon name="error"/>{{ e | t }}</p>}
           </div>
+          @if (draft.kind === 'RECEIVABLE' && debts().length) {
+            <div class="field">
+              <label [for]="uid + '-follows'">{{ 'assets.field.follows' | t }} <span class="opt">{{ 'assets.optional' | t }}</span></label>
+              <select [id]="uid + '-follows'" name="followsDebtId" [(ngModel)]="draft.followsDebtId"
+                      [attr.aria-invalid]="!!errors().followsDebtId" [attr.aria-describedby]="hint('followsDebtId')">
+                <option [ngValue]="null">{{ 'assets.follows.none' | t }}</option>
+                @for (d of debts(); track d.id) {
+                  <option [ngValue]="d.id">{{ d.name }}</option>
+                }
+              </select>
+              <p class="hint" [id]="uid + '-followsDebtId-hint'">{{ 'assets.hint.follows' | t }}</p>
+              @if (errors().followsDebtId; as e) {<p class="ferr" [id]="uid + '-followsDebtId-err'"><app-icon name="error"/>{{ e | t }}</p>}
+            </div>
+          }
+          @if (draft.followsDebtId === null) {
           <div class="field">
             <label [for]="uid + '-value'">{{ 'assets.field.estimatedValue' | t }}</label>
             <input [id]="uid + '-value'" name="value" type="number" inputmode="decimal" min="0" step="any" [(ngModel)]="draft.value"
@@ -128,6 +143,7 @@ const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'JPY', 'SEK', 'NOK', 'DKK', 'PLN
             <p class="hint" [id]="uid + '-valuedOn-hint'">{{ 'assets.hint.valuedOn' | t }}</p>
             @if (errors().valuedOn; as e) {<p class="ferr" [id]="uid + '-valuedOn-err'"><app-icon name="error"/>{{ e | t }}</p>}
           </div>
+          }
         }
         @case ('debt') {
           <div class="field">
@@ -156,6 +172,25 @@ const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'JPY', 'SEK', 'NOK', 'DKK', 'PLN
                    [attr.aria-invalid]="!!errors().endDate" [attr.aria-describedby]="hint('endDate')">
             <p class="hint" [id]="uid + '-endDate-hint'">{{ 'assets.hint.endDate' | t }}</p>
             @if (errors().endDate; as e) {<p class="ferr" [id]="uid + '-endDate-err'"><app-icon name="error"/>{{ e | t }}</p>}
+          </div>
+          <p class="hint plan">{{ 'assets.hint.plan' | t }}</p>
+          <div class="field">
+            <label [for]="uid + '-principal'">{{ 'assets.field.principal' | t }} <span class="opt">{{ 'assets.optional' | t }}</span></label>
+            <input [id]="uid + '-principal'" name="principal" type="number" inputmode="decimal" min="0" step="any"
+                   [(ngModel)]="draft.principal" [attr.aria-invalid]="!!errors().principal" [attr.aria-describedby]="err('principal')">
+            @if (errors().principal; as e) {<p class="ferr" [id]="uid + '-principal-err'"><app-icon name="error"/>{{ e | t }}</p>}
+          </div>
+          <div class="field">
+            <label [for]="uid + '-firstPayment'">{{ 'assets.field.firstPayment' | t }} <span class="opt">{{ 'assets.optional' | t }}</span></label>
+            <input [id]="uid + '-firstPayment'" name="firstPayment" type="date" min="1900-01-01" [(ngModel)]="draft.firstPayment"
+                   [attr.aria-invalid]="!!errors().firstPayment" [attr.aria-describedby]="err('firstPayment')">
+            @if (errors().firstPayment; as e) {<p class="ferr" [id]="uid + '-firstPayment-err'"><app-icon name="error"/>{{ e | t }}</p>}
+          </div>
+          <div class="field">
+            <label [for]="uid + '-payments'">{{ 'assets.field.payments' | t }} <span class="opt">{{ 'assets.optional' | t }}</span></label>
+            <input [id]="uid + '-payments'" name="payments" type="number" inputmode="numeric" min="1" max="600" step="1"
+                   [(ngModel)]="draft.payments" [attr.aria-invalid]="!!errors().payments" [attr.aria-describedby]="err('payments')">
+            @if (errors().payments; as e) {<p class="ferr" [id]="uid + '-payments-err'"><app-icon name="error"/>{{ e | t }}</p>}
           </div>
         }
       }
@@ -219,6 +254,8 @@ const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'JPY', 'SEK', 'NOK', 'DKK', 'PLN
 export class AssetFormComponent implements OnInit {
   readonly target = input.required<FormTarget>();
   readonly today = input.required<string>();
+  /** the debts there are: a credit can follow one */
+  readonly debts = input<Debt[]>([]);
   /** saved: the page reads everything again; the type is said in the confirmation */
   readonly saved = output<AssetType>();
   readonly cancelled = output<void>();
