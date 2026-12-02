@@ -84,3 +84,6 @@ a.tile:hover { background: var(--surface-2); }
 @media (max-width: 599px) {
   .chip.synced { display: none; }
 }
+
+/* the net worth net of the latent taxes: a line under the figure, for information */
+.latent { margin: 2px 0 0; font-size: .9rem; font-weight: 600; font-variant-numeric: tabular-nums; }

@@ -4,6 +4,7 @@ import {map, Observable, timeout} from 'rxjs';
 import {CALL_TIMEOUT_MS} from '../accounts/accounts.service';
 import {MovementSource} from '../ui/source-tag.component';
 import {Instrument, InstrumentsAnswer} from '../instruments/instruments.component';
+import {LatentTaxes, TaxLiability} from '../assets/taxes.service';
 
 /** The parts of the net worth on one day (debts are negative). */
 export interface NetWorthPoint {
@@ -38,6 +39,11 @@ export interface NetWorth {
   debts: number;
   instruments: number;
   excluded: { accounts: number; realEstates: number; otherAssets: number; debts: number; currencies: string[] };
+  /**
+   * The taxes of today (absent from older servers): the open liabilities on realised gains (in the debts) and what they
+   * add up to; the latent taxes of what is held and the total net of them, for information only.
+   */
+  taxes?: { open: TaxLiability[]; owed: number; latent: LatentTaxes; netOfLatent: number };
 }
 
 /** GET /api/money-accounts/movements/latest: a movement of any account, with its account. */

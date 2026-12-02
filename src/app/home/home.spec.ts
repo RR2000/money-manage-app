@@ -443,6 +443,47 @@ describe('Home', () => {
     expect(text(el.querySelector('.note'))).toBe('2 items in CHF, USD are not in the total: nothing is converted.');
   });
 
+  it('the open taxes on realised gains are in the debts with their due date; the latent ones only under the total', () => {
+    const fixture = open();
+    const el: HTMLElement = fixture.nativeElement;
+    const today = point(isoDay(new Date()), 10000, 20000, 150000, 0, -18.2);
+    const latent = {securitiesGain: 1600, securitiesTax: 416, cryptoGain: 100, cryptoRate: 0.33, cryptoTax: 33, total: 449};
+    const open2026 = {year: 2026, category: 'SECURITIES' as const, sales: 2, gains: 120, losses: -50, net: 70, rate: 0.26,
+      amount: 18.2, dueDate: '2027-06-30', state: 'ACCRUING' as const, manual: false, paidOn: null, paymentId: null,
+      paymentText: null};
+    netWorthCall().flush(netWorth({today, points: [point('2025-11-28', 5000, 10000, 150000), today],
+      taxes: {open: [open2026], owed: 18.2, latent, netOfLatent: today.total - 449}}));
+    latestCall().flush([]);
+    flushInstruments([]);
+    flushCosts();
+    fixture.detectChanges();
+    const tiles = Array.from(el.querySelectorAll('.tiles .tile'));
+    expect(text(tiles[3])).toContain('−⁠€18');
+    expect(text(tiles[3])).toContain('taxes on 2026 gains €18, due 30 Jun 2027');
+    // the figure stays the total; the latent taxes are a line under it, for information
+    expect(text(el.querySelector('app-figure .big'))).toBe('€179,982');
+    expect(text(el.querySelector('.latent'))).toBe('Net of latent taxes: ~€179,533');
+    expect(text(el.querySelector('.latent + .note'))).toBe('About €449 of taxes if everything were sold today (26% of the '
+      + 'gains of each investment, 33% of the crypto gains): for information, not in the total.');
+
+    TestBed.inject(I18nService).setLang('it');
+    fixture.detectChanges();
+    expect(text(el.querySelector('.latent'))).toMatch(/^Al netto delle tasse latenti: ~179\.533\s€$/);
+  });
+
+  it('no latent taxes: no line under the total', () => {
+    const fixture = open();
+    const el: HTMLElement = fixture.nativeElement;
+    netWorthCall().flush(netWorth({taxes: {open: [], owed: 0, netOfLatent: 180000,
+      latent: {securitiesGain: 0, securitiesTax: 0, cryptoGain: 0, cryptoRate: 0.33, cryptoTax: 0, total: 0}}}));
+    latestCall().flush([]);
+    flushInstruments([]);
+    flushCosts();
+    fixture.detectChanges();
+    expect(el.querySelector('.latent')).toBeNull();
+    expect(text(el.querySelectorAll('.tiles .tile')[3])).toContain('none recorded');
+  });
+
   it('fixed costs of this month against the average, what to set aside, movements without a category to assign', () => {
     const fixture = open();
     const el: HTMLElement = fixture.nativeElement;

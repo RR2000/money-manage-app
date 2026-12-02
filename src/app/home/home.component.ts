@@ -200,6 +200,24 @@ export class HomeComponent implements OnInit, OnDestroy {
     return {labels: points.map(p => p.date), series, aria};
   });
 
+  /** "Net of latent taxes: ~€118,400": only when selling would cost something */
+  readonly latentText = computed(() => {
+    const n = this.netWorth();
+    const latent = n?.taxes?.latent;
+    if (!n || !latent || latent.total <= 0) {
+      return '';
+    }
+    return this.i18n.t('home.netWorth.latent', {amount: this.i18n.money(n.taxes!.netOfLatent, n.currency, 0)});
+  });
+
+  /** how the latent taxes are made: what selling everything today would cost, not in the total */
+  readonly latentHow = computed(() => {
+    const n = this.netWorth();
+    const latent = n?.taxes?.latent;
+    return !n || !latent ? '' : this.i18n.t('home.netWorth.latent.how', {tax: this.i18n.money(latent.total, n.currency, 0),
+      rate: this.i18n.percent(latent.cryptoRate, 1)});
+  });
+
   /** "1 item in USD is not in the total" */
   readonly excludedText = computed(() => {
     const e = this.netWorth()?.excluded;
@@ -241,10 +259,26 @@ export class HomeComponent implements OnInit, OnDestroy {
       ...(pension > 0 ? [{label: this.i18n.t('home.pension'), value: pension, link: '/assets',
         note: this.i18n.t('home.pension.note') + share(pension)}] : []),
       {label: this.i18n.t('home.debts'), value: t.debts, link: '/assets', signed: true,
-        note: n.debts === 0 ? this.i18n.t('home.debts.none') : count(n.debts, 'assets.count.debt.one', 'assets.count.debt')
-          + (owned > 0 && t.debts < 0 ? ' · ' + this.i18n.t('home.debts.share', {share: pct(-t.debts)}) : '')}
+        note: this.debtsNote(n, owned > 0 && t.debts < 0 ? ' · ' + this.i18n.t('home.debts.share', {share: pct(-t.debts)}) : '')}
     ];
   });
+
+  /**
+   * The debts in words: how many, then every open tax on realised gains with its amount and due date ("taxes on 2026
+   * gains €18, due 30 Jun 2027"), then the share.
+   */
+  private debtsNote(n: NetWorth, share: string): string {
+    const taxes = n.taxes?.open ?? [];
+    const parts: string[] = [];
+    if (n.debts > 0) {
+      parts.push(n.debts === 1 ? this.i18n.t('assets.count.debt.one') : this.i18n.t('assets.count.debt', {count: n.debts}));
+    }
+    for (const l of taxes) {
+      parts.push(this.i18n.t('home.debts.tax', {year: l.year, amount: this.i18n.money(l.amount, n.currency, 0),
+        date: this.i18n.date(l.dueDate)}));
+    }
+    return parts.length ? parts.join(' · ') + share : this.i18n.t('home.debts.none');
+  }
 
   /** nothing at all: no account, no investment, no property, no other asset, no debt */
   readonly empty = computed(() => {
