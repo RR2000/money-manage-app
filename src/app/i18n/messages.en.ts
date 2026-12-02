@@ -81,7 +81,7 @@ export const en = {
   'fire.swr': 'At {rate}% a year',
   'fire.investable': 'Investable today',
   'fire.tax': 'Gross of the 26% tax on the gain part of withdrawals (gain share now {share}).',
-  'fire.receivables': 'Includes {amount} of credits: money lent that comes back.',
+  'fire.receivables': 'Includes {amount} of credits and cash-like assets: money lent that comes back, stablecoins.',
   'pension.title': 'Pension funds',
   'pension.how': 'Counted in your net worth. FIRE does not count it as money to live on before the age it opens at; from then on it adds to what you have, grown at the real return, with the monthly payments until financial independence.',
   'pension.add': 'Add',

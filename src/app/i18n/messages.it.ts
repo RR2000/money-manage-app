@@ -83,7 +83,7 @@ export const it: Record<MessageKey, string> = {
   'fire.swr': 'Al {rate}% annuo',
   'fire.investable': 'Investibile oggi',
   'fire.tax': 'Lordo della tassa del 26% sulla parte di guadagno dei prelievi (quota di guadagno ora {share}).',
-  'fire.receivables': 'Comprende {amount} di crediti: soldi prestati che tornano.',
+  'fire.receivables': 'Comprende {amount} di crediti e beni liquidi: soldi prestati che tornano, stablecoin.',
   'pension.title': 'Fondi pensione',
   'pension.how': 'Contano nel tuo patrimonio. FIRE non li considera soldi per vivere prima dell\'eta\' in cui si aprono; da li\' si aggiungono a quello che hai, cresciuti al rendimento reale, con i versamenti mensili fino all\'indipendenza finanziaria.',
   'pension.add': 'Aggiungi',

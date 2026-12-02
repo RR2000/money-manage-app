@@ -47,7 +47,7 @@ import {apiErrorCode} from '../i18n/api-errors';
             <li><span>{{ 'fire.investable' | t }}</span><strong>{{ money(d.facts.investable) }}</strong></li>
           </ul>
           @if (d.facts.gainShare) {<p class="hint">{{ 'fire.tax' | t: {share: i18n.percent(d.facts.gainShare, 0)} }}</p>}
-          @if (d.facts.receivables) {<p class="hint">{{ 'fire.receivables' | t: {amount: money(d.facts.receivables)} }}</p>}
+          @if (d.facts.liquidOtherAssets) {<p class="hint">{{ 'fire.receivables' | t: {amount: money(d.facts.liquidOtherAssets)} }}</p>}
           @if (d.facts.pensionFund; as pf) {
             <p class="hint pension">{{ 'fire.pension' | t: {value: money(pf.value), age: pf.accessAge,
               monthly: money(pf.monthlyContribution)} }}
