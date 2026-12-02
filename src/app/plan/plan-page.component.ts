@@ -1,7 +1,7 @@
 import {Component, computed, inject, OnDestroy, OnInit, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {HttpErrorResponse} from '@angular/common/http';
-import {ActivatedRoute, Router} from '@angular/router';
+import {ActivatedRoute, Router, RouterLink} from '@angular/router';
 import {Subscription} from 'rxjs';
 import {I18nService} from '../i18n/i18n.service';
 import {TPipe} from '../i18n/t.pipe';
@@ -38,7 +38,7 @@ const MONEY: Record<MoneyField, 'value' | 'invested' | 'monthly'> = {
  */
 @Component({
   selector: 'app-plan-page',
-  imports: [FormsModule, TPipe, PageHeaderComponent, LoadStateComponent, IconComponent, PlanTrackingComponent,
+  imports: [FormsModule, RouterLink, TPipe, PageHeaderComponent, LoadStateComponent, IconComponent, PlanTrackingComponent,
     PlanVersionsComponent, PlanProjectionComponent, PlanResultsComponent],
   templateUrl: './plan-page.component.html',
   styleUrl: './plan-page.component.css'

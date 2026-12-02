@@ -1,5 +1,6 @@
 <div class="page">
   <app-page-header [title]="ready() ? title() : ('nav.plan' | t)" [subtitle]="ready() ? subtitle() : ''">
+    <a class="btn" routerLink="/fire"><app-icon name="calendar"/>{{ 'fire.open' | t }}</a>
     @if (ready()) {
       @if (plans().length > 1 && !creating()) {
         <label class="switch"><span>{{ 'plan.switch' | t }}</span>
