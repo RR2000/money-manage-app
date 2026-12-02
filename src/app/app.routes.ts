@@ -11,6 +11,7 @@ import {BanksComponent} from './banks/banks.component';
 import {AccountsPageComponent} from './accounts/accounts-page.component';
 import {AccountPageComponent} from './accounts/account-page.component';
 import {InvestmentsPageComponent} from './investments/investments-page.component';
+import {CryptoPageComponent} from './crypto/crypto-page.component';
 import {AssetsPageComponent} from './assets/assets-page.component';
 import {RealEstatePageComponent} from './assets/realestate-page.component';
 import {PlanPageComponent} from './plan/plan-page.component';
@@ -35,6 +36,8 @@ export const routes: Routes = [
   {path: 'accounts', component: AccountsPageComponent, canActivate: [authGuard]},
   {path: 'accounts/:id', component: AccountPageComponent, canActivate: [authGuard]},
   {path: 'investments', component: InvestmentsPageComponent, canActivate: [authGuard]},
+  // the crypto at each exchange: holdings, value over time, gains, rewards; the files of the exchanges merged in
+  {path: 'crypto', component: CryptoPageComponent, canActivate: [authGuard]},
   // fixed costs, the categories and their rules, the movements still without a category
   {path: 'costs', component: CostsPageComponent, canActivate: [authGuard]},
   {path: 'costs/rules', component: RulesPageComponent, canActivate: [authGuard]},

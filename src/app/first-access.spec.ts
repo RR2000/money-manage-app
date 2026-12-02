@@ -7,6 +7,7 @@ import {HomeComponent} from './home/home.component';
 import {AccountsPageComponent} from './accounts/accounts-page.component';
 import {InvestmentsPageComponent} from './investments/investments-page.component';
 import {CostsPageComponent} from './costs/costs-page.component';
+import {CryptoPageComponent} from './crypto/crypto-page.component';
 import {RulesPageComponent} from './costs/rules-page.component';
 import {UncategorizedPageComponent} from './costs/uncategorized-page.component';
 import {PlanPageComponent} from './plan/plan-page.component';
@@ -49,6 +50,8 @@ const EMPTY: Record<string, unknown> = {
     historicalRate: null, since: null}, plans: []},
   'GET /api/instruments': {alphaVantage: false, instruments: [], alphaVantageLeftToday: 25},
   'GET /api/pension-funds': [],
+  'GET /api/crypto': {currency: 'EUR', today: TODAY, totals: {value: 0, cost: 0, unrealised: 0, realised: 0, income: 0},
+    holdings: [], history: [], sources: [], prices: {source: 'CoinGecko', fetchedAt: null, lastError: null}},
   'GET /api/assets': {currency: 'EUR', today: TODAY, realEstates: [], otherAssets: [], debts: [],
     totals: [{currency: 'EUR', realEstate: 0, otherAssets: 0, debts: 0, net: 0}]}
 };
@@ -57,6 +60,7 @@ const PAGES: [string, Type<unknown>][] = [
   ['/', HomeComponent],
   ['/accounts', AccountsPageComponent],
   ['/investments', InvestmentsPageComponent],
+  ['/crypto', CryptoPageComponent],
   ['/costs', CostsPageComponent],
   ['/costs/rules', RulesPageComponent],
   ['/costs/uncategorized', UncategorizedPageComponent],

@@ -1,0 +1,94 @@
+import {TestBed} from '@angular/core/testing';
+import {provideHttpClient} from '@angular/common/http';
+import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
+import {CryptoPageComponent} from './crypto-page.component';
+import {CryptoImportResult, CryptoOverview} from './crypto.service';
+
+// made-up data only
+function overview(extra: Partial<CryptoOverview> = {}): CryptoOverview {
+  return {currency: 'EUR', today: '2026-12-02',
+    totals: {value: 920, cost: 860, unrealised: 60, realised: -1.31, income: 0.24},
+    holdings: [
+      {source: 'REVOLUT', asset: 'STB', units: 1000.000004, price: 0.92, value: 920, cost: 860, unrealised: 60},
+      {source: 'REVOLUT', asset: 'BBB', units: 0.0002, price: null, value: null, cost: 0, unrealised: null}],
+    history: [{date: '2026-10-31', value: 0}, {date: '2026-11-30', value: 915}, {date: '2026-12-02', value: 920}],
+    sources: ['REVOLUT'],
+    prices: {source: 'CoinGecko', fetchedAt: '2026-12-02T05:50:00Z', lastError: null}, ...extra};
+}
+
+function result(extra: Partial<CryptoImportResult> = {}): CryptoImportResult {
+  return {dryRun: true, source: 'REVOLUT', rows: 8, existing: 0, fresh: 8,
+    byKind: {DEPOSIT: 1, SELL: 2, STAKING_REWARD: 2}, firstFresh: '2022-11-15', lastFresh: '2026-08-31', added: 0, ...extra};
+}
+
+describe('Crypto page', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.configureTestingModule({providers: [provideHttpClient(), provideHttpClientTesting()]});
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+  it('the totals, the holdings by exchange and where the prices come from', () => {
+    const fixture = TestBed.createComponent(CryptoPageComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/crypto').flush(overview());
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelectorAll('.tile').length).toBe(5);
+    const items = el.querySelectorAll('.items li');
+    expect(items.length).toBe(2);
+    expect(text(items[0].querySelector('.name'))).toBe('STB · REVOLUT');
+    expect(text(items[1].querySelector('.amount'))).toBe('–');
+    expect(text(el)).toContain('Prices from CoinGecko');
+    expect(text(el)).not.toMatch(/NaN|undefined|null/);
+  });
+
+  it('nothing yet: the sentence and the import box; a check, then only the new rows added', () => {
+    const fixture = TestBed.createComponent(CryptoPageComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/crypto').flush(overview({holdings: [], history: [], sources: [],
+      totals: {value: 0, cost: 0, unrealised: 0, realised: 0, income: 0}}));
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(text(el.querySelector('app-load-state .box.empty'))).toContain('No crypto yet');
+
+    const page = fixture.componentInstance;
+    page.picked({0: new File(['x'], 'statement.csv'), length: 1, item: () => null} as unknown as FileList);
+    page.send(true);
+    const dry = http.expectOne('/api/crypto/import');
+    expect((dry.request.body as FormData).get('source')).toBe('REVOLUT');
+    expect((dry.request.body as FormData).get('dryRun')).toBe('true');
+    dry.flush(result());
+    fixture.detectChanges();
+    expect(text(el.querySelector('.counts'))).toBe('0 rows already there, 8 new.');
+    expect(text(el)).toContain('deposited 1 · sold 2 · staking 2');
+
+    page.send(false);
+    const real = http.expectOne('/api/crypto/import');
+    expect((real.request.body as FormData).get('dryRun')).toBe('false');
+    real.flush(result({dryRun: false, added: 8}));
+    http.expectOne('/api/crypto').flush(overview());
+    fixture.detectChanges();
+    expect(text(el.querySelector('[role=status]'))).toBe('8 rows added.');
+    expect(el.querySelectorAll('.items li').length).toBe(2);
+  });
+
+  it('a file of an exchange it cannot read says why', () => {
+    const fixture = TestBed.createComponent(CryptoPageComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/crypto').flush(overview());
+    const page = fixture.componentInstance;
+    page.picked({0: new File(['x'], 'statement.csv'), length: 1, item: () => null} as unknown as FileList);
+    page.send(true);
+    http.expectOne('/api/crypto/import').flush({code: 'FILE_UNREADABLE', message: 'x'}, {status: 400, statusText: 'Bad Request'});
+    fixture.detectChanges();
+    expect(text(fixture.nativeElement.querySelector('[role=alert]')))
+      .toBe('The file cannot be read: is it the statement of this exchange?');
+  });
+});
