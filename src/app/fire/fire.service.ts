@@ -61,6 +61,8 @@ export interface FireFacts {
   inflation: InflationInfo | null;
   /** the pension funds: not investable before `accessAge`, then they count (absent from older servers) */
   pensionFund?: { value: number; monthlyContribution: number; accessAge: number; ageKnown: boolean } | null;
+  /** credits (money lent, coming back): always in the investable money */
+  receivables?: number;
 }
 
 export interface FireScenario {
