@@ -166,4 +166,5 @@ button:disabled { opacity: .6; }
 /* reading the OMI quotes from the site (real estate page) */
 .omi-auto { display: grid; gap: 6px; padding: 8px 0 4px; border-bottom: 1px solid var(--line); }
 .omi-auto p { margin: 0; }
-.omi-auto .check { display: flex; gap: 8px; align-items: center; }
+.omi-auto .check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
+.omi-auto .check input { width: 20px; height: 20px; min-height: 0; flex: none; }
