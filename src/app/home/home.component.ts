@@ -140,7 +140,8 @@ export class HomeComponent implements OnInit {
     const t = n.today;
     // shares of what is owned (before the debts), so they add up to 100% whatever the debts; the debts are said as a
     // share of the same total ("equal to 12% of the assets")
-    const owned = [t.cash, t.investments, t.realEstate + t.otherAssets].filter(v => v > 0).reduce((a, b) => a + b, 0);
+    const pension = t.pension ?? 0;
+    const owned = [t.cash, t.investments, t.realEstate + t.otherAssets, pension].filter(v => v > 0).reduce((a, b) => a + b, 0);
     const pct = (value: number) => this.i18n.percent(value / owned, 0);
     const share = (value: number) => owned > 0 && value > 0 ? ' · ' + this.i18n.t('home.share', {share: pct(value)}) : '';
     const count = (value: number, one: MessageKey, many: MessageKey) =>
@@ -153,6 +154,8 @@ export class HomeComponent implements OnInit {
       {label: this.i18n.t('home.assets'), value: t.realEstate + t.otherAssets, link: '/assets',
         note: count(n.realEstates, 'home.properties.one', 'home.properties') + ', '
           + count(n.otherAssets, 'assets.count.other.one', 'assets.count.other') + share(t.realEstate + t.otherAssets)},
+      ...(pension > 0 ? [{label: this.i18n.t('home.pension'), value: pension, link: '/assets',
+        note: this.i18n.t('home.pension.note') + share(pension)}] : []),
       {label: this.i18n.t('home.debts'), value: t.debts, link: '/assets', signed: true,
         note: n.debts === 0 ? this.i18n.t('home.debts.none') : count(n.debts, 'assets.count.debt.one', 'assets.count.debt')
           + (owned > 0 && t.debts < 0 ? ' · ' + this.i18n.t('home.debts.share', {share: pct(-t.debts)}) : '')}

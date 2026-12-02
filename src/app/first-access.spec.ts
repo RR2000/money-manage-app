@@ -48,6 +48,7 @@ const EMPTY: Record<string, unknown> = {
   'GET /api/plans': {money: {date: TODAY, currency: 'EUR', value: 0, invested: 0, monthly: 0.0, monthlyMonths: 0,
     historicalRate: null, since: null}, plans: []},
   'GET /api/instruments': {alphaVantage: false, instruments: [], alphaVantageLeftToday: 25},
+  'GET /api/pension-funds': [],
   'GET /api/assets': {currency: 'EUR', today: TODAY, realEstates: [], otherAssets: [], debts: [],
     totals: [{currency: 'EUR', realEstate: 0, otherAssets: 0, debts: 0, net: 0}]}
 };

@@ -13,6 +13,8 @@ export interface NetWorthPoint {
   realEstate: number;
   /** a car, gold, money in another currency... from the day of their estimate */
   otherAssets: number;
+  /** the pension funds: owned, but locked until their access age (absent from older servers) */
+  pension?: number;
   /** what is left today, also on the days before */
   debts: number;
   total: number;
