@@ -54,6 +54,8 @@ const EMPTY: Record<string, unknown> = {
   'GET /api/pension-funds': [],
   'GET /api/crypto': {currency: 'EUR', today: TODAY, totals: {value: 0, cost: 0, unrealised: 0, realised: 0, income: 0},
     holdings: [], history: [], sources: [], prices: {source: 'CoinGecko', fetchedAt: null, lastError: null}},
+  'GET /api/crypto/wallets': {enabled: true, historyConfigured: false, chains: ['BSC'],
+    assets: ['BNB', 'USDT', 'USDC', 'BUSD', 'WBNB', 'ETH', 'BTCB', 'CAKE'], wallets: []},
   'GET /api/assets': {currency: 'EUR', today: TODAY, realEstates: [], otherAssets: [], debts: [],
     totals: [{currency: 'EUR', realEstate: 0, otherAssets: 0, debts: 0, net: 0}]}
 };
