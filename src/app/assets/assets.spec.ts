@@ -43,7 +43,11 @@ describe('Assets', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  // the pension funds section asks for its list on every page shown: none here
+  afterEach(() => {
+    http.match('/api/pension-funds').forEach(r => r.flush([]));
+    http.verify();
+  });
 
   const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
   const button = (el: HTMLElement, label: string) =>

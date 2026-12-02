@@ -9,6 +9,7 @@ import {PageHeaderComponent} from '../ui/page-header.component';
 import {LoadState, LoadStateComponent} from '../ui/load-state.component';
 import {IconComponent} from '../ui/icon.component';
 import {AssetFormComponent, FormTarget} from './asset-form.component';
+import {PensionFundsComponent} from './pension-funds.component';
 import {AssetsAnswer, AssetsService, AssetsTotal, AssetType, Debt, draftOf, emptyDraft, OtherAsset, payoffText,
   RealEstate} from './assets.service';
 
@@ -33,7 +34,8 @@ const SAVED: Record<AssetType, MessageKey> = {
  */
 @Component({
   selector: 'app-assets-page',
-  imports: [NgTemplateOutlet, RouterLink, TPipe, PageHeaderComponent, LoadStateComponent, IconComponent, AssetFormComponent],
+  imports: [NgTemplateOutlet, RouterLink, TPipe, PageHeaderComponent, LoadStateComponent, IconComponent, AssetFormComponent,
+    PensionFundsComponent],
   templateUrl: './assets-page.component.html',
   styleUrl: './assets-page.component.css'
 })

@@ -47,6 +47,11 @@ import {apiErrorCode} from '../i18n/api-errors';
             <li><span>{{ 'fire.investable' | t }}</span><strong>{{ money(d.facts.investable) }}</strong></li>
           </ul>
           @if (d.facts.gainShare) {<p class="hint">{{ 'fire.tax' | t: {share: i18n.percent(d.facts.gainShare, 0)} }}</p>}
+          @if (d.facts.pensionFund; as pf) {
+            <p class="hint pension">{{ 'fire.pension' | t: {value: money(pf.value), age: pf.accessAge,
+              monthly: money(pf.monthlyContribution)} }}
+              @if (!pf.ageKnown) { {{ 'fire.pension.noBirth' | t }} }</p>
+          }
           <app-chart [labels]="d.result.labels" [series]="series()" [height]="240" [ariaLabel]="'fire.chart' | t"/>
         </section>
 
