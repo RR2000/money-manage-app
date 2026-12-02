@@ -83,7 +83,7 @@ import {apiErrorCode} from '../i18n/api-errors';
           <div class="row">
             <input name="q" [(ngModel)]="query" (keydown.enter)="search()" [placeholder]="'fire.oneOffs.placeholder' | t"
                    [attr.aria-label]="'fire.oneOffs' | t">
-            <button type="button" class="btn" (click)="search()"><app-icon name="search"/>{{ 'sugg.search.go' | t }}</button>
+            <button type="button" class="btn" (click)="search()"><app-icon name="search"/>{{ 'fire.oneOffs.search' | t }}</button>
           </div>
           @for (m of found(); track m.id) {
             <p class="found"><span>{{ m.description }} · {{ i18n.date(m.datetime) }} · {{ money(-m.amount) }}</span>

@@ -99,6 +99,7 @@ export const it: Record<MessageKey, string> = {
   'fire.byCategory.hint': 'Togli la spunta a cio\' che non sara\' una spesa in FI (ad es. gli investimenti).',
   'fire.oneOffs': 'Escludi le spese una tantum',
   'fire.oneOffs.placeholder': 'ad es. ristrutturazione',
+  'fire.oneOffs.search': 'Cerca',
   'fire.leaveOut': 'Escludi',
   'fire.leftOut': '{count} movimenti esclusi.',
   'fire.leftOut.clear': 'Contali di nuovo',

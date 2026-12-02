@@ -97,6 +97,7 @@ export const en = {
   'fire.byCategory.hint': 'Untick what is not spending in FI (e.g. investments).',
   'fire.oneOffs': 'Leave out one-offs',
   'fire.oneOffs.placeholder': 'e.g. renovation',
+  'fire.oneOffs.search': 'Search',
   'fire.leaveOut': 'Leave out',
   'fire.leftOut': '{count} movements left out.',
   'fire.leftOut.clear': 'Count them again',
