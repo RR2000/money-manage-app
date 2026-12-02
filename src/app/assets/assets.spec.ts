@@ -191,7 +191,7 @@ describe('Assets', () => {
     const put = http.expectOne('/api/assets/debts/7');
     expect(put.request.method).toBe('PUT');
     expect(put.request.body).toEqual({name: 'Prestito auto (esempio)', currency: 'EUR', balance: 6200, annualRate: 5.9,
-      monthlyPayment: 280, endDate: null});
+      monthlyPayment: 280, endDate: null, principal: null, firstPayment: null, payments: null});
     put.flush({status: 400, message: 'CURRENCY'}, {status: 400, statusText: 'Bad Request'});
     fixture.detectChanges();
     const currency = form.querySelector<HTMLInputElement>('[name=currency]')!;
