@@ -10,12 +10,13 @@ import {AmountComponent} from '../ui/amount.component';
 import {IconComponent} from '../ui/icon.component';
 import {SampleDataComponent} from '../ui/sample-data.component';
 import {DerivedAccountsComponent} from './derived-accounts.component';
+import {TransfersComponent} from './transfers.component';
 
 /** /accounts: every money account with its balance, where its rows come from, and the way to its page. */
 @Component({
   selector: 'app-accounts-page',
   imports: [RouterLink, TPipe, PageHeaderComponent, LoadStateComponent, AmountComponent, IconComponent, SampleDataComponent,
-    DerivedAccountsComponent],
+    DerivedAccountsComponent, TransfersComponent],
   template: `
     <div class="page">
       <app-page-header [title]="'nav.accounts' | t" [subtitle]="'accounts.intro.short' | t">
@@ -59,6 +60,7 @@ import {DerivedAccountsComponent} from './derived-accounts.component';
           }
         </ul>
         <app-derived-accounts class="derived" [accounts]="accounts()" (changed)="refresh()"/>
+        <app-transfers class="derived" (changed)="refresh()"/>
       } @else {
         <app-load-state [state]="state()" [emptyText]="'accounts.none' | t" (retry)="load()">
           <a class="btn primary" routerLink="/import"><app-icon name="import"/>{{ 'nav.import' | t }}</a>

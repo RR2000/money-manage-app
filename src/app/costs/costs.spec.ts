@@ -267,7 +267,7 @@ describe('Fixed costs', () => {
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
     const first = http.expectOne('/api/money-accounts/movements');
-    expect(first.request.body).toEqual({q: '', kind: 'ALL', uncategorized: true, offset: 0, limit: 50});
+    expect(first.request.body).toEqual({q: '', kind: 'ALL', uncategorized: true, transfers: 'ALL', offset: 0, limit: 50});
     first.flush({items: [movement(7, 'ADDEBITO LUCE 12345678 DEL 03/11', -60), movement(8, 'Caffe', -1.2)], hasMore: false});
     fixture.detectChanges();
     const rows = Array.from(el.querySelectorAll('.row'));
