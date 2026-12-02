@@ -1,4 +1,5 @@
 import {RevolutMergeComponent} from './revolut-merge.component';
+import {IntesaMergeComponent} from './intesa-merge.component';
 import {Component, computed, inject, OnInit, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {HttpClient, HttpHeaders} from '@angular/common/http';
@@ -45,7 +46,8 @@ interface BalanceRow {
  */
 @Component({
   selector: 'app-import-page',
-  imports: [FormsModule, RouterLink, TPipe, PageHeaderComponent, LoadStateComponent, IconComponent, SampleDataComponent, RevolutMergeComponent],
+  imports: [FormsModule, RouterLink, TPipe, PageHeaderComponent, LoadStateComponent, IconComponent, SampleDataComponent, RevolutMergeComponent,
+    IntesaMergeComponent],
   template: `
     <div class="page">
       <app-page-header [title]="'nav.import' | t" [subtitle]="'import.subtitle' | t">
@@ -93,6 +95,8 @@ interface BalanceRow {
       </section>
 
       <app-revolut-merge [accounts]="accountNames()"/>
+
+      <app-intesa-merge [accounts]="accountNames()"/>
 
       <section class="card" aria-labelledby="import-broker">
         <h2 id="import-broker"><span class="step" aria-hidden="true">2</span>{{ 'import.broker.title' | t }}</h2>
