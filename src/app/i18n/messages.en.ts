@@ -318,6 +318,8 @@ export const en = {
   'costs.cadence.QUARTERLY': 'quarterly',
   'costs.cadence.SEMIANNUAL': 'every six months',
   'costs.cadence.ANNUAL': 'yearly',
+  'costs.cadence.BIENNIAL': 'every two years',
+  'costs.cadence.QUADRENNIAL': 'every four years',
   'costs.cadence.UNKNOWN': 'cadence not known',
   'sugg.title': 'Recurring payments found',
   'sugg.how': 'Payments that come back with a regular cadence and a similar amount, not yet among the fixed costs. Add one and a fixed category with a rule on its text is made: from then on it is counted here.',

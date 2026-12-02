@@ -9,7 +9,7 @@ import {IconComponent} from '../ui/icon.component';
 import {apiErrorCode} from '../i18n/api-errors';
 
 /** the cadences a cost added from one movement can have */
-const CADENCES: Cadence[] = ['MONTHLY', 'BIMONTHLY', 'QUARTERLY', 'SEMIANNUAL', 'ANNUAL'];
+const CADENCES: Cadence[] = ['MONTHLY', 'BIMONTHLY', 'QUARTERLY', 'SEMIANNUAL', 'ANNUAL', 'BIENNIAL', 'QUADRENNIAL'];
 
 interface Form {
   /** the suggestion it comes from (null: from a movement) */

@@ -61,7 +61,8 @@ export interface NewRule {
   onlyThisAccount: boolean;
 }
 
-export type Cadence = 'MONTHLY' | 'BIMONTHLY' | 'QUARTERLY' | 'SEMIANNUAL' | 'ANNUAL' | 'UNKNOWN';
+export type Cadence = 'MONTHLY' | 'BIMONTHLY' | 'QUARTERLY' | 'SEMIANNUAL' | 'ANNUAL' | 'BIENNIAL' | 'QUADRENNIAL'
+  | 'UNKNOWN';
 
 export interface CategoryCost {
   id: number;
@@ -121,6 +122,8 @@ export const CADENCE_LABELS: Record<Cadence, MessageKey> = {
   QUARTERLY: 'costs.cadence.QUARTERLY',
   SEMIANNUAL: 'costs.cadence.SEMIANNUAL',
   ANNUAL: 'costs.cadence.ANNUAL',
+  BIENNIAL: 'costs.cadence.BIENNIAL',
+  QUADRENNIAL: 'costs.cadence.QUADRENNIAL',
   UNKNOWN: 'costs.cadence.UNKNOWN'
 };
 
