@@ -18,6 +18,8 @@ export interface TransferRule {
   pattern: string;
   match: TransferMatch;
   kind: TransferRuleKind;
+  /** the rule counts from this day on; null: always */
+  validFrom?: string | null;
 }
 
 /** GET /api/transfers: how many movements are transfers, the names recognised as the user's, his rules */
@@ -52,7 +54,8 @@ export class TransfersService {
     return this.http.post<TransfersOverview>('/api/transfers/detect', null).pipe(timeout(CALL_TIMEOUT_MS));
   }
 
-  addRule(rule: { pattern: string; match: TransferMatch; kind: TransferRuleKind }): Observable<TransfersOverview> {
+  addRule(rule: { pattern: string; match: TransferMatch; kind: TransferRuleKind; validFrom?: string | null }):
+    Observable<TransfersOverview> {
     return this.http.post<TransfersOverview>('/api/transfers/rules', rule).pipe(timeout(CALL_TIMEOUT_MS));
   }
 

@@ -37,7 +37,7 @@ import {TransferMatch, TransferRule, TransferRuleKind, TransfersOverview, Transf
             @for (r of d.rules; track r.id) {
               <li>
                 <span class="p">"{{ r.pattern }}"</span>
-                <span class="k">{{ matchLabel(r) }} → {{ kindLabel(r.kind) }}</span>
+                <span class="k">{{ matchLabel(r) }} → {{ kindLabel(r.kind) }}@if (r.validFrom) { · {{ 'transfers.validFrom.short' | t: {date: i18n.date(r.validFrom)} }}}</span>
                 <button type="button" class="btn small" (click)="remove(r)" [disabled]="busy()">
                   <app-icon name="trash"/>{{ 'transfers.rule.delete' | t }}<span class="sr-only"> {{ r.pattern }}</span></button>
               </li>
@@ -66,6 +66,10 @@ import {TransferMatch, TransferRule, TransferRuleKind, TransfersOverview, Transf
               <option value="INVESTMENT">{{ 'transfers.kind.INVESTMENT' | t }}</option>
               <option value="NONE">{{ 'transfers.kind.NONE' | t }}</option>
             </select>
+          </div>
+          <div class="field">
+            <label for="tr-from">{{ 'transfers.field.validFrom' | t }}</label>
+            <input id="tr-from" name="validFrom" type="date" [(ngModel)]="validFrom">
           </div>
           <div class="buttons">
             <button type="submit" class="btn primary" [disabled]="busy()">
@@ -103,7 +107,7 @@ import {TransferMatch, TransferRule, TransferRuleKind, TransfersOverview, Transf
 })
 export class TransfersComponent implements OnInit {
   private service = inject(TransfersService);
-  private i18n = inject(I18nService);
+  readonly i18n = inject(I18nService);
   /** the transfers changed: the page reads its accounts again (balances and totals leave them out) */
   readonly changed = output<void>();
   readonly data = signal<TransfersOverview | null>(null);
@@ -114,6 +118,8 @@ export class TransfersComponent implements OnInit {
   pattern = '';
   match: TransferMatch = 'NAME';
   kind: TransferRuleKind = 'OWN';
+  /** optional: the rule counts from this day on */
+  validFrom = '';
 
   ngOnInit(): void {
     this.service.overview().subscribe({
@@ -140,8 +146,9 @@ export class TransfersComponent implements OnInit {
       this.error.set(this.i18n.t('transfers.error.PATTERN_INVALID'));
       return;
     }
-    this.run(this.service.addRule({pattern, match: this.match, kind: this.kind}), () => {
+    this.run(this.service.addRule({pattern, match: this.match, kind: this.kind, validFrom: this.validFrom || null}), () => {
       this.pattern = '';
+      this.validFrom = '';
       this.status.set(this.i18n.t('transfers.rule.added', {pattern}));
     });
   }
