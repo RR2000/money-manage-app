@@ -46,6 +46,8 @@ describe('Assets', () => {
   // the pension funds section asks for its list on every page shown: none here
   afterEach(() => {
     http.match('/api/pension-funds').forEach(r => r.flush([]));
+    http.match('/api/taxes').forEach(r => r.flush({today: '2026-11-28', liabilities: [], open: 0, regimes: [],
+      latent: {securitiesGain: 0, securitiesTax: 0, cryptoGain: 0, cryptoRate: 0.33, cryptoTax: 0, total: 0}}));
     http.verify();
   });
 

@@ -1,7 +1,7 @@
 import {afterNextRender, Component, computed, ElementRef, inject, Injector, OnDestroy, OnInit, signal} from '@angular/core';
 import {NgTemplateOutlet} from '@angular/common';
 import {RouterLink} from '@angular/router';
-import {Subscription} from 'rxjs';
+import {Observable, Subscription} from 'rxjs';
 import {I18nService} from '../i18n/i18n.service';
 import {TPipe} from '../i18n/t.pipe';
 import {MessageKey} from '../i18n/messages.en';
@@ -10,6 +10,8 @@ import {LoadState, LoadStateComponent} from '../ui/load-state.component';
 import {IconComponent} from '../ui/icon.component';
 import {AssetFormComponent, FormTarget} from './asset-form.component';
 import {PensionFundsComponent} from './pension-funds.component';
+import {TaxRegimesComponent} from './tax-regimes.component';
+import {liabilityMeta, liabilityName, liabilityStatus, TaxesOverview, TaxesService, TaxLiability} from './taxes.service';
 import {AssetsAnswer, AssetsService, AssetsTotal, AssetType, Debt, draftOf, emptyDraft, OtherAsset, payoffText,
   RealEstate} from './assets.service';
 
@@ -35,13 +37,14 @@ const SAVED: Record<AssetType, MessageKey> = {
 @Component({
   selector: 'app-assets-page',
   imports: [NgTemplateOutlet, RouterLink, TPipe, PageHeaderComponent, LoadStateComponent, IconComponent, AssetFormComponent,
-    PensionFundsComponent],
+    PensionFundsComponent, TaxRegimesComponent],
   templateUrl: './assets-page.component.html',
   styleUrl: './assets-page.component.css'
 })
 export class AssetsPageComponent implements OnInit, OnDestroy {
   readonly i18n = inject(I18nService);
   private readonly service = inject(AssetsService);
+  private readonly taxService = inject(TaxesService);
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly injector = inject(Injector);
 
@@ -61,9 +64,16 @@ export class AssetsPageComponent implements OnInit, OnDestroy {
   readonly today = computed(() => this.data()?.today ?? isoToday());
   readonly euro = computed<AssetsTotal | null>(() => this.data()?.totals.find(t => t.currency === 'EUR') ?? null);
   readonly others = computed(() => this.data()?.totals.filter(t => t.currency !== 'EUR') ?? []);
+  /** the taxes on realised gains (open and paid); the open ones are in the euro debts */
+  readonly taxes = computed(() => this.data()?.taxes ?? []);
+  readonly openTaxes = computed(() => this.taxes().filter(l => l.state !== 'PAID'));
+  /** the tax being marked as paid (its day asked in the row), and the one being saved */
+  readonly paying = signal<string | null>(null);
+  readonly taxBusy = signal<string | null>(null);
+  readonly taxError = signal<string | null>(null);
   readonly nothing = computed(() => {
     const d = this.data();
-    return !!d && d.realEstates.length + d.otherAssets.length + d.debts.length === 0;
+    return !!d && d.realEstates.length + d.otherAssets.length + d.debts.length + this.taxes().length === 0;
   });
 
   readonly tiles = computed<Tile[]>(() => {
@@ -82,7 +92,9 @@ export class AssetsPageComponent implements OnInit, OnDestroy {
       {label: this.i18n.t('assets.other'), value: m(t.otherAssets), sign: 0,
         note: count(d.otherAssets.length, 'assets.count.other.one', 'assets.count.other')},
       {label: this.i18n.t('assets.debts'), value: s(t.debts), sign: sign(t.debts),
-        note: count(d.debts.length, 'assets.count.debt.one', 'assets.count.debt')},
+        note: join([d.debts.length || !this.openTaxes().length ? count(d.debts.length, 'assets.count.debt.one',
+          'assets.count.debt') : '', this.openTaxes().length ? count(this.openTaxes().length, 'taxes.count.one',
+          'taxes.count') : ''])},
       {label: this.i18n.t('assets.net'), value: s(t.net), sign: sign(t.net), note: this.i18n.t('assets.net.note')}
     ];
   });
@@ -199,6 +211,66 @@ export class AssetsPageComponent implements OnInit, OnDestroy {
           return;
         }
         this.deleteError.set(err?.status === 0 ? this.i18n.t('common.unreachable') : this.i18n.t('common.failed'));
+      }
+    });
+  }
+
+  taxKey(l: TaxLiability): string {
+    return `${l.year}:${l.category}`;
+  }
+
+  taxName(l: TaxLiability): string {
+    return liabilityName(this.i18n, l);
+  }
+
+  taxMeta(l: TaxLiability): string {
+    return liabilityMeta(this.i18n, l);
+  }
+
+  taxStatus(l: TaxLiability): { text: string; warn: boolean } {
+    return liabilityStatus(this.i18n, l, this.today());
+  }
+
+  /** asks the day of the payment, in the row */
+  markPaid(l: TaxLiability): void {
+    this.taxError.set(null);
+    this.paying.set(this.taxKey(l));
+    afterNextRender(() => (this.host.nativeElement.querySelector('.pay input') as HTMLElement | null)?.focus(),
+      {injector: this.injector});
+  }
+
+  confirmPaid(l: TaxLiability, day: string): void {
+    if (!day || day > this.today() || day < `${l.year}-01-01`) {
+      this.taxError.set(this.i18n.t('taxes.error.day'));
+      return;
+    }
+    this.saveTax(l, this.taxService.setLiability(l, day), 'taxes.saved.paid');
+  }
+
+  /** closed by a payment that is not the F24 of this tax: open again, no payment matched */
+  keepOpen(l: TaxLiability): void {
+    this.saveTax(l, this.taxService.setLiability(l, null), 'taxes.saved.open');
+  }
+
+  resetTax(l: TaxLiability): void {
+    this.saveTax(l, this.taxService.reset(l), 'taxes.saved.automatic');
+  }
+
+  private saveTax(l: TaxLiability, call: Observable<TaxesOverview>, done: MessageKey): void {
+    const key = this.taxKey(l);
+    this.taxBusy.set(key);
+    this.taxError.set(null);
+    call.subscribe({
+      next: () => {
+        this.taxBusy.set(null);
+        this.paying.set(null);
+        this.status.set(this.i18n.t(done, {name: this.taxName(l)}));
+        this.load(true);
+      },
+      error: err => {
+        this.taxBusy.set(null);
+        this.taxError.set(err?.status === 0 ? this.i18n.t('common.unreachable')
+          : err?.status === 400 ? this.i18n.t('taxes.error.day') : this.i18n.t('common.failed'));
       }
     });
   }

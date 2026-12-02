@@ -202,6 +202,10 @@
     <app-figure [value]="f.value" [currency]="netWorth()!.currency" [delta]="f.delta" [deltaShare]="f.share"
                 [period]="period()" [span]="span()" [decimals]="0"/>
   }
+  @if (latentText()) {
+    <p class="latent">{{ latentText() }}</p>
+    <p class="note"><app-icon name="info"/><span>{{ latentHow() }}</span></p>
+  }
   @if (excludedText()) {
     <p class="note"><app-icon name="info"/><span>{{ excludedText() }}</span></p>
   }

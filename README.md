@@ -58,7 +58,8 @@ written by the server (e.g. why a file was refused) are shown as they come.
 
 One address per section:
 
-- `/` overview: net worth today and over time with its parts (shares of what is owned, debts as a share of it), "to do"
+- `/` overview: net worth today and over time with its parts (shares of what is owned, debts as a share of it, the open
+  taxes on realised gains with their due date), the net worth net of the latent taxes (for information), "to do"
   (bank consents about to end, syncs that failed, prices that stopped, movements without a category), the plan against
   reality, the fixed costs of the month, the newest movements; empty, it offers Import and the sample data;
 - `/accounts` and `/accounts/<id>`: the accounts; one account with its balance over time, this month, the movements by
@@ -66,7 +67,8 @@ One address per section:
 - `/investments`: positions, returns, allocation against a target, the instruments and their prices;
 - `/costs`, `/costs/rules`, `/costs/uncategorized`: fixed costs, categories and rules, movements to assign;
 - `/plan` and `/plan/<id>`: the plan, its scenarios and versions, planned against real;
-- `/assets`: property, other assets and debts;
+- `/assets`: property, other assets and debts, the taxes on realised gains (due date, paid by the F24 found among the
+  movements or by hand) and the tax regime of every source of sales;
 - `/banks`: open banking (see above);
 - `/import`: the files of a bank and of the broker, today's balance of each account;
 - `/settings`: account and email, language, theme, log out;
