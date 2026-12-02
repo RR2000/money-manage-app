@@ -3,6 +3,7 @@ import {HttpClient} from '@angular/common/http';
 import {Observable, timeout} from 'rxjs';
 import {MovementSource} from '../ui/source-tag.component';
 import {BankLink} from '../banks/banking.service';
+import type {TransferKind, TransferReason} from './transfers.service';
 
 export const CALL_TIMEOUT_MS = 30 * 1000;
 
@@ -54,8 +55,12 @@ export interface Movement {
   categoryId?: number | null;
   category?: string | null;
   categorySource?: 'RULE' | 'MANUAL' | null;
-  /** a move between two own accounts (a derived savings account's transfer): not spending, not income */
+  /** a transfer (between own accounts, to or from a broker): not spending, not income */
   internalTransfer?: boolean;
+  /** what transfer, why the app says so, and whether the user chose it on this movement */
+  transferKind?: TransferKind | null;
+  transferReason?: TransferReason | null;
+  transferByHand?: boolean;
   /** a row of a derived savings account: the mirror of a transfer, estimated interest, a correction, the opening */
   derivedKind?: 'MIRROR' | 'INTEREST' | 'CORRECTION' | 'OPENING' | null;
 }
@@ -99,12 +104,15 @@ export interface MovementPage {
 }
 
 export type MovementKind = 'ALL' | 'IN' | 'OUT';
+export type TransferFilter = 'ALL' | 'ONLY' | 'NONE';
 
 export interface MovementQuery {
   q?: string;
   kind?: MovementKind;
   /** only the ones without a category */
   uncategorized?: boolean;
+  /** with the transfers (ALL), only them, or without them */
+  transfers?: TransferFilter;
   offset?: number;
   limit?: number;
 }

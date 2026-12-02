@@ -1,7 +1,8 @@
 import {Component, computed, effect, inject, input, OnDestroy, signal, untracked} from '@angular/core';
 import {RouterLink} from '@angular/router';
 import {Subscription} from 'rxjs';
-import {AccountsService, Movement, MovementKind} from './accounts.service';
+import {AccountsService, Movement, MovementKind, TransferFilter} from './accounts.service';
+import {TransferAnswer, TransferChoice, TransfersService} from './transfers.service';
 import {I18nService} from '../i18n/i18n.service';
 import {TPipe} from '../i18n/t.pipe';
 import {MessageKey} from '../i18n/messages.en';
@@ -13,6 +14,19 @@ import {AssignComponent} from '../costs/assign.component';
 import {Applied, Assigned, CostsService} from '../costs/costs.service';
 
 export const PAGE_SIZE = 50;
+
+const TRANSFER_FILTERS: { filter: TransferFilter; label: MessageKey }[] = [
+  {filter: 'ALL', label: 'movements.transfers.all'},
+  {filter: 'ONLY', label: 'movements.transfers.only'},
+  {filter: 'NONE', label: 'movements.transfers.none'}
+];
+
+const TRANSFER_CHOICES: { choice: TransferChoice; label: MessageKey }[] = [
+  {choice: 'OWN', label: 'movements.transfer.OWN'},
+  {choice: 'INVESTMENT', label: 'movements.transfer.INVESTMENT'},
+  {choice: 'NONE', label: 'movements.transfer.NONE'},
+  {choice: 'AUTO', label: 'movements.transfer.AUTO'}
+];
 const SEARCH_DELAY_MS = 300;
 
 const KINDS: { kind: MovementKind; label: MessageKey }[] = [
@@ -49,6 +63,12 @@ let lists = 0;
       <div class="ranges">
         <button type="button" [attr.aria-pressed]="uncategorized()" (click)="toggleUncategorized()">
           {{ 'movements.uncategorized' | t }}</button>
+      </div>
+      <div class="ranges" role="group" [attr.aria-label]="'movements.transfers.filter' | t">
+        @for (f of transferFilters; track f.filter) {
+          <button type="button" [attr.aria-pressed]="transfers() === f.filter" (click)="setTransfers(f.filter)">
+            {{ f.label | t }}</button>
+        }
       </div>
     </div>
     <p class="status" role="status" aria-live="polite">
@@ -87,8 +107,22 @@ let lists = 0;
                 <app-source-tag [source]="m.source"/>
                 @if (m.derivedKind === 'INTEREST') {
                   <span class="tag est">{{ 'movements.estimated' | t }}</span>
-                } @else if (m.internalTransfer) {
+                } @else if (m.internalTransfer && m.source === 'DERIVED') {
                   <span class="tag">{{ 'movements.transfer' | t }}</span>
+                }
+                @if (m.source !== 'DERIVED') {
+                  <button type="button" class="xfer" [class.on]="m.internalTransfer"
+                          [attr.aria-expanded]="openTransfer() === m.id" (click)="toggleTransfer(m.id)"
+                          [title]="'movements.transfer.change' | t">
+                    <app-icon name="sync"/>
+                    @if (m.internalTransfer) {
+                      <span>{{ (m.transferKind === 'INVESTMENT' ? 'movements.investment' : 'movements.transfer') | t }}</span>
+                      @if (m.transferByHand) {<span class="by">{{ 'movements.byHand' | t }}</span>}
+                    } @else {
+                      <span class="sr-only">{{ 'movements.transfer.change' | t }}</span>
+                    }
+                    <span class="sr-only"> - {{ m.description }}</span>
+                  </button>
                 }
                 @if (m.source !== 'DERIVED' && !m.internalTransfer) {
                 <button type="button" class="cat" [class.none]="!m.category" [attr.aria-expanded]="open() === m.id"
@@ -104,6 +138,18 @@ let lists = 0;
                 </button>
                 }
               </span>
+              @if (openTransfer() === m.id) {
+                <div class="choose" role="group" [attr.aria-label]="'movements.transfer.change' | t">
+                  <span class="q">{{ 'movements.transfer.ask' | t }}</span>
+                  @for (c of transferChoices; track c.choice) {
+                    <button type="button" class="btn small" [attr.aria-pressed]="chosen(m) === c.choice"
+                            [disabled]="choosing()" (click)="choose(m, c.choice)">{{ c.label | t }}</button>
+                  }
+                  @if (chooseError()) {
+                    <p class="err" role="alert"><app-icon name="error"/><span>{{ 'common.failed' | t }}</span></p>
+                  }
+                </div>
+              }
               @if (open() === m.id) {
                 <app-assign [target]="{id: m.id, description: m.description, amount: m.amount, categoryId: m.categoryId ?? null}"
                             (saved)="assigned(m, $event)" (cancelled)="open.set(null)"/>
@@ -154,17 +200,23 @@ let lists = 0;
     .amt { font-weight: 600; text-align: right; grid-row: 1 / span 2; grid-column: 2; }
     .m { grid-column: 1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
     .acc { font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
-    .cat { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 2px 10px; border-radius: 999px;
+    .cat, .xfer { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 2px 10px; border-radius: 999px;
       border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg); font-size: .78rem;
       cursor: pointer; max-width: 100%; text-align: left; --icon-size: 13px; }
-    .cat > span { overflow-wrap: anywhere; }
+    .cat > span, .xfer > span { overflow-wrap: anywhere; }
     .cat.none { border-style: dashed; color: var(--muted); }
-    .cat[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
-    .cat .by { color: var(--muted); }
+    .cat[aria-expanded="true"], .xfer[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+    .cat .by, .xfer .by { color: var(--muted); }
     .tag { display: inline-flex; align-items: center; font-size: .72rem; line-height: 1.6; border-radius: 5px;
       padding: 0 6px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
     .tag.est { font-style: italic; border-style: dashed; }
-    .cat .by::before { content: '· '; }
+    .cat .by::before, .xfer .by::before { content: '· '; }
+    .xfer { border-style: dashed; color: var(--muted); }
+    .xfer.on { border-style: solid; border-color: var(--accent); color: var(--accent); }
+    .choose { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px;
+      border-radius: 10px; background: var(--surface-2); }
+    .choose .q { flex-basis: 100%; font-weight: 600; font-size: .85rem; }
+    .choose .err { flex-basis: 100%; display: flex; gap: 6px; margin: 0; color: var(--bad); font-weight: 600; }
     .more { justify-self: center; }
   `]
 })
@@ -176,16 +228,24 @@ export class MovementsComponent implements OnDestroy {
   readonly startUncategorized = input(false);
   readonly pageSize = PAGE_SIZE;
   readonly kinds = KINDS;
+  readonly transferFilters = TRANSFER_FILTERS;
+  readonly transferChoices = TRANSFER_CHOICES;
   /** ids of the day headings, unique if the list is twice on a page */
   readonly uid = 'mv' + (++lists);
 
   private service = inject(AccountsService);
   private costs = inject(CostsService);
+  private transfersService = inject(TransfersService);
   private i18n = inject(I18nService);
 
   readonly query = signal('');
   readonly kind = signal<MovementKind>('ALL');
   readonly uncategorized = signal(false);
+  readonly transfers = signal<TransferFilter>('ALL');
+  /** the row whose transfer choice is open */
+  readonly openTransfer = signal<number | null>(null);
+  readonly choosing = signal(false);
+  readonly chooseError = signal(false);
   readonly items = signal<Movement[]>([]);
   readonly hasMore = signal(false);
   readonly state = signal<LoadState>('loading');
@@ -202,7 +262,8 @@ export class MovementsComponent implements OnDestroy {
   private call?: Subscription;
 
   readonly emptyText = computed<MessageKey>(() => this.uncategorized() && !this.query() && this.kind() === 'ALL'
-    ? 'movements.allCategorized' : this.query() || this.kind() !== 'ALL' || this.uncategorized() ? 'movements.noMatch'
+    && this.transfers() === 'ALL' ? 'movements.allCategorized'
+    : this.query() || this.kind() !== 'ALL' || this.uncategorized() || this.transfers() !== 'ALL' ? 'movements.noMatch'
       : 'movements.none');
 
   readonly days = computed(() => {
@@ -254,11 +315,59 @@ export class MovementsComponent implements OnDestroy {
 
   toggle(id: number): void {
     this.open.update(open => open === id ? null : id);
+    this.openTransfer.set(null);
     this.status.set('');
   }
 
+  setTransfers(filter: TransferFilter): void {
+    this.transfers.set(filter);
+    this.reload();
+  }
+
+  toggleTransfer(id: number): void {
+    this.openTransfer.update(open => open === id ? null : id);
+    this.open.set(null);
+    this.chooseError.set(false);
+    this.status.set('');
+  }
+
+  /** what the row is now, as one of the choices (AUTO is never "pressed": it is an action) */
+  chosen(m: Movement): TransferChoice | null {
+    if (!m.transferByHand) {
+      return null;
+    }
+    return m.internalTransfer ? (m.transferKind ?? 'OWN') : 'NONE';
+  }
+
+  /** the choice is saved; the row changes at once, and leaves a list it no longer belongs to */
+  choose(m: Movement, choice: TransferChoice): void {
+    this.choosing.set(true);
+    this.chooseError.set(false);
+    this.transfersService.choose(m.id, choice).subscribe({
+      next: (a: TransferAnswer) => {
+        this.choosing.set(false);
+        this.openTransfer.set(null);
+        const changed: Movement = {...m, internalTransfer: a.internalTransfer, transferKind: a.transferKind,
+          transferReason: a.transferReason, transferByHand: a.transferByHand};
+        const gone = (this.transfers() === 'ONLY' && !a.internalTransfer)
+          || (this.transfers() === 'NONE' && a.internalTransfer) || (this.uncategorized() && a.internalTransfer);
+        this.items.update(list => gone ? list.filter(x => x.id !== m.id) : list.map(x => x.id === m.id ? changed : x));
+        if (!this.items().length) {
+          this.state.set('empty');
+        }
+        this.status.set(this.i18n.t(!a.internalTransfer ? 'movements.transfer.saved.none'
+          : a.transferKind === 'INVESTMENT' ? 'movements.transfer.saved.investment' : 'movements.transfer.saved.own'));
+      },
+      error: () => {
+        this.choosing.set(false);
+        this.chooseError.set(true);
+      }
+    });
+  }
+
   private queryOf(offset: number) {
-    return {q: this.query().trim(), kind: this.kind(), uncategorized: this.uncategorized(), offset, limit: PAGE_SIZE};
+    return {q: this.query().trim(), kind: this.kind(), uncategorized: this.uncategorized(), transfers: this.transfers(),
+      offset, limit: PAGE_SIZE};
   }
 
   reload(): void {
@@ -266,6 +375,7 @@ export class MovementsComponent implements OnDestroy {
     this.state.set('loading');
     this.moreError.set(false);
     this.open.set(null);
+    this.openTransfer.set(null);
     this.call = this.service.movements(this.accountId(), this.queryOf(0)).subscribe({
       next: page => {
         this.items.set(page.items);
