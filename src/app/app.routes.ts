@@ -1,3 +1,4 @@
+import {FirePageComponent} from './fire/fire-page.component';
 import {Routes} from '@angular/router';
 import {LoginComponent} from './login/login.component';
 import {ImportPageComponent} from './import/import-page.component';
@@ -40,6 +41,7 @@ export const routes: Routes = [
   {path: 'costs/uncategorized', component: UncategorizedPageComponent, canActivate: [authGuard]},
   // the plan saved last, or one by id
   {path: 'plan', component: PlanPageComponent, canActivate: [authGuard]},
+  {path: 'fire', component: FirePageComponent, canActivate: [authGuard]},
   {path: 'plan/:id', component: PlanPageComponent, canActivate: [authGuard]},
   {path: 'assets', component: AssetsPageComponent, canActivate: [authGuard]},
   // a property: its value over time, the estimate, the changes and their costs, the cadastral data
