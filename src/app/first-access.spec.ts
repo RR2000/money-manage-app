@@ -23,6 +23,7 @@ import {BankingService} from './banks/banking.service';
  */
 const TODAY = '2026-11-28';
 const ZERO = {date: TODAY, cash: 0, investments: 0, realEstate: 0, otherAssets: 0, debts: 0, total: 0};
+const NO_LATENT = {securitiesGain: 0, securitiesTax: 0, cryptoGain: 0, cryptoRate: 0.33, cryptoTax: 0, total: 0};
 const EMPTY: Record<string, unknown> = {
   'GET /api/account': {emailLinks: false, email: null, username: 'prova', banking: false},
   'GET /api/auth/providers': {password: true, github: false, passwordReset: false, oidc: false},
@@ -47,7 +48,8 @@ const EMPTY: Record<string, unknown> = {
     excluded: {instruments: 0, currencies: [], withoutPrice: 0}},
   'GET /api/net-worth': {currency: 'EUR', from: TODAY, today: ZERO, before: {...ZERO, date: '2026-10-29'}, points: [ZERO],
     accounts: 0, realEstates: 0, otherAssets: 0, debts: 0, instruments: 0,
-    excluded: {accounts: 0, realEstates: 0, otherAssets: 0, debts: 0, currencies: []}},
+    excluded: {accounts: 0, realEstates: 0, otherAssets: 0, debts: 0, currencies: []},
+    taxes: {open: [], owed: 0, latent: NO_LATENT, netOfLatent: 0}},
   'GET /api/plans': {money: {date: TODAY, currency: 'EUR', value: 0, invested: 0, monthly: 0.0, monthlyMonths: 0,
     historicalRate: null, since: null}, plans: []},
   'GET /api/instruments': {alphaVantage: false, instruments: [], alphaVantageLeftToday: 25},
@@ -55,7 +57,8 @@ const EMPTY: Record<string, unknown> = {
   'GET /api/crypto': {currency: 'EUR', today: TODAY, totals: {value: 0, cost: 0, unrealised: 0, realised: 0, income: 0},
     holdings: [], history: [], sources: [], prices: {source: 'CoinGecko', fetchedAt: null, lastError: null}},
   'GET /api/assets': {currency: 'EUR', today: TODAY, realEstates: [], otherAssets: [], debts: [],
-    totals: [{currency: 'EUR', realEstate: 0, otherAssets: 0, debts: 0, net: 0}]}
+    totals: [{currency: 'EUR', realEstate: 0, otherAssets: 0, debts: 0, net: 0}], taxes: []},
+  'GET /api/taxes': {today: TODAY, liabilities: [], open: 0, regimes: [], latent: NO_LATENT}
 };
 
 const PAGES: [string, Type<unknown>][] = [

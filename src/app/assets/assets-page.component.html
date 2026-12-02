@@ -122,7 +122,8 @@
           <h2 id="assets-debts">{{ 'assets.debts' | t }}</h2>
           <button type="button" class="btn" (click)="add('debt', $event)"><app-icon name="plus"/>{{ 'assets.add.debt' | t }}</button>
         </div>
-        @if (d.debts.length) {
+        @if (d.debts.length || taxes().length) {
+          @if (d.debts.length) {
           <ul class="items">
             @for (debt of d.debts; track debt.id) {
               <li>
@@ -143,6 +144,51 @@
           @if (unplannedDebt()) {
             <p class="note"><app-icon name="info"/><span>{{ 'assets.debts.rule' | t }}</span></p>
           }
+          }
+          @if (taxes().length) {
+            <h3 class="sub-head">{{ 'taxes.debts' | t }}</h3>
+            <ul class="items taxes">
+              @for (l of taxes(); track taxKey(l)) {
+                <li [class.paid]="l.state === 'PAID'">
+                  <span class="name">{{ taxName(l) }}</span>
+                  <span class="amount">{{ i18n.signedMoney(l.state === 'PAID' ? 0 : -l.amount, 'EUR', 2) }}
+                    <span class="sub">{{ (l.state === 'PAID' ? 'taxes.amount.paid' : 'taxes.amount.open') | t: {amount: i18n.money(l.amount, 'EUR', 2)} }}</span></span>
+                  <span class="meta">{{ taxMeta(l) }}</span>
+                  @if (taxStatus(l); as st) {
+                    <span class="payoff" [class.warn]="st.warn"><app-icon [name]="st.warn ? 'warn' : l.state === 'PAID' ? 'ok' : 'calendar'"/><span>{{ st.text }}</span></span>
+                  }
+                  @if (paying() === taxKey(l)) {
+                    <form class="confirm pay" (submit)="$event.preventDefault(); confirmPaid(l, paidDay.value)">
+                      <label [for]="'paid-' + taxKey(l)">{{ 'taxes.paidOn' | t }}</label>
+                      <input #paidDay type="date" [id]="'paid-' + taxKey(l)" [value]="today()" [max]="today()" [min]="l.year + '-01-01'" required>
+                      <span class="btns">
+                        <button type="submit" class="btn primary" [disabled]="taxBusy() === taxKey(l)">
+                          {{ (taxBusy() === taxKey(l) ? 'common.wait' : 'taxes.save') | t }}</button>
+                        <button type="button" class="btn no" (click)="paying.set(null)">{{ 'common.cancel' | t }}</button>
+                      </span>
+                    </form>
+                  } @else {
+                    <span class="acts">
+                      @if (l.state !== 'PAID') {
+                        <button type="button" class="btn small" (click)="markPaid(l)">
+                          <app-icon name="ok"/>{{ 'taxes.markPaid' | t }}<span class="sr-only"> {{ taxName(l) }}</span></button>
+                      } @else if (!l.manual) {
+                        <button type="button" class="btn small" (click)="keepOpen(l)" [disabled]="taxBusy() === taxKey(l)">
+                          <app-icon name="close"/>{{ 'taxes.notThis' | t }}<span class="sr-only"> {{ taxName(l) }}</span></button>
+                      }
+                      @if (l.manual) {
+                        <button type="button" class="btn small" (click)="resetTax(l)" [disabled]="taxBusy() === taxKey(l)">
+                          <app-icon name="sync"/>{{ 'taxes.automatic' | t }}<span class="sr-only"> {{ taxName(l) }}</span></button>
+                      }
+                    </span>
+                  }
+                </li>
+              }
+            </ul>
+            @if (taxError()) {
+              <p class="del-err" role="alert"><app-icon name="error"/><span>{{ taxError() }}</span></p>
+            }
+          }
         } @else {
           <app-load-state state="empty" [emptyText]="'assets.debts.none' | t">
             <button type="button" class="btn primary" (click)="add('debt', $event)"><app-icon name="plus"/>{{ 'assets.add.debt' | t }}</button>
@@ -151,6 +197,7 @@
       </section>
     }
     <app-pension-funds/>
+    <app-tax-regimes (changed)="load(true)"/>
   } @else {
     <section class="card">
       <app-load-state [state]="state()" (retry)="load()"/>

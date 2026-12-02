@@ -44,3 +44,9 @@ a.name { color: var(--accent); }
 .confirm .btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .confirm .btn.danger { background: var(--surface); }
 .del-err { flex-basis: 100%; display: flex; gap: 6px; align-items: center; margin: 0; color: var(--bad); font-weight: 600; }
+
+/* the taxes on realised gains, under the debts */
+.sub-head { margin: 16px 0 0; font-size: .95rem; }
+.items.taxes li.paid .amount { color: var(--muted); }
+.pay label { font-weight: 600; }
+.pay input { max-width: 100%; }

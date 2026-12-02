@@ -4,6 +4,7 @@ import {Observable, timeout} from 'rxjs';
 import {CALL_TIMEOUT_MS} from '../accounts/accounts.service';
 import {I18nService} from '../i18n/i18n.service';
 import {MessageKey} from '../i18n/messages.en';
+import {TaxLiability} from './taxes.service';
 
 /** the three things the assets page keeps, each with its own form fields and address */
 export type AssetType = 'realEstate' | 'other' | 'debt';
@@ -97,6 +98,8 @@ export interface AssetsAnswer {
   otherAssets: OtherAsset[];
   debts: Debt[];
   totals: AssetsTotal[];
+  /** the taxes on realised gains, open and paid; the open ones are in the euro debts (absent from older servers) */
+  taxes?: TaxLiability[];
 }
 
 /**
