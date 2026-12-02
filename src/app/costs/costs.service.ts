@@ -9,6 +9,8 @@ export interface Category {
   id: number;
   name: string;
   fixed: boolean;
+  /** a fixed cost counted at this amount a year instead of its payments (an estimate); absent from older servers */
+  estimatedYearly?: number | null;
   /** movements with this category */
   movements: number;
   rules: number;
@@ -72,6 +74,8 @@ export interface CategoryCost {
   yearly: number | null;
   thisMonth: number;
   movements: number;
+  /** the amounts are the estimate given by hand, not the payments (absent from older servers) */
+  estimate?: boolean;
 }
 
 export interface Upcoming {
@@ -128,7 +132,7 @@ export const CADENCE_LABELS: Record<Cadence, MessageKey> = {
 };
 
 /** the codes of a 400 and where they go: next to a field (`field`) or under the form */
-export const SERVER_ERRORS: Record<string, { key: MessageKey; field?: 'name' | 'pattern' | 'category' | 'account' }> = {
+export const SERVER_ERRORS: Record<string, { key: MessageKey; field?: 'name' | 'pattern' | 'category' | 'account' | 'estimate' }> = {
   NAME_REQUIRED: {key: 'costs.error.nameRequired', field: 'name'},
   NAME_TOO_LONG: {key: 'costs.error.nameTooLong', field: 'name'},
   NAME_TAKEN: {key: 'costs.error.nameTaken', field: 'name'},
@@ -139,8 +143,12 @@ export const SERVER_ERRORS: Record<string, { key: MessageKey; field?: 'name' | '
   CATEGORY: {key: 'costs.error.category', field: 'category'},
   ACCOUNT: {key: 'costs.error.account', field: 'account'},
   DIRECTION: {key: 'common.failed'},
-  TOO_MANY: {key: 'costs.error.tooMany'}
+  TOO_MANY: {key: 'costs.error.tooMany'},
+  ESTIMATE: {key: 'costs.error.estimate', field: 'estimate'}
 };
+
+/** the most an estimate a year can be (as the server) */
+export const MAX_ESTIMATE = 1_000_000;
 
 export const MAX_NAME = 60;
 export const MIN_PATTERN = 2;
@@ -174,12 +182,13 @@ export class CostsService {
     return this.http.get<CategoriesOverview>('/api/categories').pipe(timeout(CALL_TIMEOUT_MS));
   }
 
-  createCategory(name: string, fixed: boolean): Observable<Category> {
-    return this.http.post<Category>('/api/categories', {name, fixed}).pipe(timeout(CALL_TIMEOUT_MS));
+  createCategory(name: string, fixed: boolean, estimatedYearly: number | null = null): Observable<Category> {
+    return this.http.post<Category>('/api/categories', {name, fixed, estimatedYearly}).pipe(timeout(CALL_TIMEOUT_MS));
   }
 
-  updateCategory(id: number, name: string, fixed: boolean): Observable<Category> {
-    return this.http.put<Category>(`/api/categories/${id}`, {name, fixed}).pipe(timeout(CALL_TIMEOUT_MS));
+  /** `estimatedYearly` null: no estimate (the payments count) */
+  updateCategory(id: number, name: string, fixed: boolean, estimatedYearly: number | null = null): Observable<Category> {
+    return this.http.put<Category>(`/api/categories/${id}`, {name, fixed, estimatedYearly}).pipe(timeout(CALL_TIMEOUT_MS));
   }
 
   deleteCategory(id: number): Observable<void> {

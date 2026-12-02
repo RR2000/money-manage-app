@@ -47,7 +47,7 @@
         <ul class="hbars">
           @for (c of d.categories; track c.id) {
             <li class="hbar">
-              <span class="name">{{ c.name }}</span>
+              <span class="name">{{ c.name }}@if (c.estimate) {<span class="est"> · {{ 'costs.estimate' | t }}</span>}</span>
               <span class="track" aria-hidden="true"><i [style.width.%]="width(c.monthly)"></i></span>
               <span class="amount">{{ money(c.monthly) }}</span>
               <span class="sub">{{ 'costs.category.sub' | t: {year: money(c.yearly), month: money(c.thisMonth)} }}</span>

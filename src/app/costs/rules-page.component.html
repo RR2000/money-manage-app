@@ -38,6 +38,16 @@
               <span>{{ 'costs.field.fixed' | t }}</span></label>
             <p class="hint" id="cat-fixed-hint">{{ 'costs.hint.fixed' | t }}</p>
           </div>
+          @if (category.fixed) {
+            <div class="field">
+              <label for="cat-estimate">{{ 'costs.field.estimate' | t }}</label>
+              <input id="cat-estimate" name="estimate" type="number" inputmode="decimal" min="0" step="any"
+                     [(ngModel)]="category.estimate" [attr.aria-invalid]="!!errors().estimate"
+                     [attr.aria-describedby]="errors().estimate ? 'cat-estimate-hint cat-estimate-err' : 'cat-estimate-hint'">
+              <p class="hint" id="cat-estimate-hint">{{ 'costs.hint.estimate' | t }}</p>
+              @if (errors().estimate; as e) {<p class="ferr" id="cat-estimate-err"><app-icon name="error"/>{{ e | t }}</p>}
+            </div>
+          }
           @if (formError()) {
             <p class="alert" role="alert"><app-icon name="error"/><span>{{ formError() }}</span></p>
           }

@@ -11,14 +11,16 @@ import {PageHeaderComponent} from '../ui/page-header.component';
 import {LoadState, LoadStateComponent} from '../ui/load-state.component';
 import {IconComponent} from '../ui/icon.component';
 import {Applied, CategoriesOverview, Category, checkName, checkPattern, CostsService, Direction, Rule,
-  SERVER_ERRORS} from './costs.service';
+  MAX_ESTIMATE, SERVER_ERRORS} from './costs.service';
 
-type Field = 'name' | 'pattern' | 'category' | 'account';
+type Field = 'name' | 'pattern' | 'category' | 'account' | 'estimate';
 
 interface CategoryDraft {
   id: number | null;
   name: string;
   fixed: boolean;
+  /** a yearly amount, or empty: from the payments */
+  estimate: string | number | null;
 }
 
 interface RuleDraft {
@@ -73,7 +75,7 @@ export class RulesPageComponent implements OnInit {
   private readonly names = computed(() => new Map(this.categories().map(c => [c.id, c.name])));
 
   // the forms bind to plain objects (ngModel); the signals above say which form is open
-  category: CategoryDraft = {id: null, name: '', fixed: true};
+  category: CategoryDraft = {id: null, name: '', fixed: true, estimate: ''};
   rule: RuleDraft = {id: null, categoryId: '', pattern: '', direction: 'OUT', accountId: ''};
 
   ngOnInit(): void {
@@ -117,21 +119,23 @@ export class RulesPageComponent implements OnInit {
     const movements = c.movements === 1 ? this.i18n.t('costs.count.movement.one')
       : this.i18n.t('costs.count.movement', {count: c.movements});
     const rules = c.rules === 1 ? this.i18n.t('costs.count.rule.one') : this.i18n.t('costs.count.rule', {count: c.rules});
-    return movements + ' · ' + rules;
+    const estimate = c.estimatedYearly
+      ? ' · ' + this.i18n.t('costs.meta.estimate', {amount: this.i18n.money(c.estimatedYearly, 'EUR', 0)}) : '';
+    return movements + ' · ' + rules + estimate;
   }
 
   // ---- forms
 
   newCategory(): void {
     this.closeForms();
-    this.category = {id: null, name: '', fixed: true};
+    this.category = {id: null, name: '', fixed: true, estimate: ''};
     this.categoryForm.set(this.category);
     this.focusForm('#cat-name');
   }
 
   editCategory(c: Category): void {
     this.closeForms();
-    this.category = {id: c.id, name: c.name, fixed: c.fixed};
+    this.category = {id: c.id, name: c.name, fixed: c.fixed, estimate: c.estimatedYearly ?? ''};
     this.categoryForm.set(this.category);
     this.focusForm('#cat-name');
   }
@@ -168,15 +172,19 @@ export class RulesPageComponent implements OnInit {
     const e = checkName(draft.name);
     const taken = !e && this.categories().some(c => c.id !== draft.id
       && c.name.toLowerCase() === draft.name.trim().replace(/\s+/g, ' ').toLowerCase());
-    this.errors.set(e ? {name: e} : taken ? {name: 'costs.error.nameTaken'} : {});
+    const raw = draft.estimate === null ? '' : String(draft.estimate).trim();
+    const estimate = draft.fixed && raw !== '' ? Number(raw) : null;
+    const badEstimate = estimate !== null && !(estimate > 0 && estimate <= MAX_ESTIMATE);
+    this.errors.set(e ? {name: e} : taken ? {name: 'costs.error.nameTaken'}
+      : badEstimate ? {estimate: 'costs.error.estimate'} : {});
     this.formError.set('');
-    if (e || taken) {
+    if (e || taken || badEstimate) {
       this.focusError();
       return;
     }
     this.busy.set(true);
-    const call = draft.id === null ? this.service.createCategory(draft.name.trim(), draft.fixed)
-      : this.service.updateCategory(draft.id, draft.name.trim(), draft.fixed);
+    const call = draft.id === null ? this.service.createCategory(draft.name.trim(), draft.fixed, estimate)
+      : this.service.updateCategory(draft.id, draft.name.trim(), draft.fixed, estimate);
     call.subscribe({
       next: saved => {
         this.busy.set(false);
