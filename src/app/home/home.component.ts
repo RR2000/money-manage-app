@@ -94,8 +94,30 @@ export class HomeComponent implements OnInit {
     if (!n) {
       return null;
     }
-    const delta = round(n.today.total - n.before.total);
-    return {value: n.today.total, delta, share: n.before.total > 0 ? delta / n.before.total : null};
+    // the change over the range on screen: from its first point to today
+    const base = n.points.length ? n.points[0] : n.before;
+    const delta = round(n.today.total - base.total);
+    return {value: n.today.total, delta, share: base.total > 0 ? delta / base.total : null};
+  });
+
+  /** how long the range on screen is: "6 months", "1 year", "3 years"; all of it: from its first point to today */
+  readonly period = computed(() => {
+    const n = this.netWorth();
+    let months = RANGES.find(r => r.range === this.range())?.months ?? null;
+    if (months === null) {
+      const first = n?.points.length ? n.points[0].date : n?.from;
+      if (!first) {
+        return '';
+      }
+      const [y1, m1] = first.split('-').map(Number);
+      const [y2, m2] = (n!.today.date).split('-').map(Number);
+      months = Math.max(1, (y2 - y1) * 12 + (m2 - m1));
+    }
+    if (months < 12) {
+      return months === 1 ? this.i18n.t('home.period.month') : this.i18n.t('home.period.months', {count: months});
+    }
+    const years = Math.round(months / 12);
+    return years === 1 ? this.i18n.t('home.period.year') : this.i18n.t('home.period.years', {count: years});
   });
 
   readonly chart = computed(() => {

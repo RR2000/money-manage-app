@@ -11,7 +11,7 @@ describe('Instalment loans and credits that follow them', () => {
     d.payments = 60;
     expect(validate('debt', d, today)).toEqual({});
     expect(requestOf('debt', d)).toEqual({name: 'Prestito', currency: 'EUR', balance: null, annualRate: 5,
-      monthlyPayment: 377.42, endDate: null, principal: 20000, firstPayment: '2026-03-15', payments: 60});
+      monthlyPayment: 377.42, endDate: null, principal: 20000, firstPayment: '2026-03-15', payments: 60, disbursedOn: null});
     d.payments = 0;
     expect(validate('debt', d, today).payments).toBe('assets.error.payments');
     // without a plan the balance is needed again
