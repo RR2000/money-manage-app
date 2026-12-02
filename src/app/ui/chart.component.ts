@@ -22,6 +22,10 @@ export interface ChartSeries {
   area?: boolean;
   /** drawn but not in the legend, the tooltip and the table (e.g. the edges of a band) */
   hidden?: boolean;
+  /** a value that holds until the next one: flat, then a step up or down on the day of the next value */
+  stepped?: boolean;
+  /** only marks on the days with a value, no line (e.g. the days something changed) */
+  marks?: boolean;
 }
 
 /** a shaded range between two value lists (e.g. from the prudent to the optimistic scenario) */
@@ -51,7 +55,7 @@ const TABLE_ROWS = 24;
     @if (legend() && legendItems().length > 1) {
       <ul class="legend" aria-hidden="true">
         @for (item of legendItems(); track item.name) {
-          <li><i [class]="item.kind" [style.border-color]="item.color" [style.background]="item.kind === 'box' ? item.color : null"></i>{{ item.name }}</li>
+          <li><i [class]="item.kind" [style.border-color]="item.color" [style.background]="item.kind === 'box' || item.kind === 'mark' ? item.color : null"></i>{{ item.name }}</li>
         }
       </ul>
     }
@@ -86,6 +90,7 @@ const TABLE_ROWS = 24;
     .legend i.dash { border-top-style: dashed; }
     .legend i.dot { border-top-style: dotted; }
     .legend i.box { height: 10px; border: 0; border-radius: 2px; opacity: .6; }
+    .legend i.mark { width: 8px; height: 8px; border: 2px solid; transform: rotate(45deg); }
     summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: .85rem; width: fit-content; }
     table { width: 100%; border-collapse: collapse; font-size: .82rem; margin-top: 6px; }
     th, td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums;
@@ -122,7 +127,7 @@ export class ChartComponent implements AfterViewInit, OnDestroy {
     const items = this.series().filter(s => !s.hidden).map((s, i) => {
       const dash = s.dash ?? s.color ?? i;
       return {name: s.name, color: colors.series[(s.color ?? i) % colors.series.length],
-        kind: dash === 0 ? 'line' : dash === 2 ? 'dot' : 'dash'};
+        kind: s.marks ? 'mark' : dash === 0 ? 'line' : dash === 2 ? 'dot' : 'dash'};
     });
     const band = this.band();
     return band ? [...items, {name: band.name, color: colors.band, kind: 'box'}] : items;
@@ -234,8 +239,12 @@ export class ChartComponent implements AfterViewInit, OnDestroy {
         borderDash: line ? SERIES_DASH[(s.dash ?? s.color ?? i) % SERIES_DASH.length] : undefined,
         borderWidth: line ? (s.width ?? 2) : 0,
         fill: line && s.area ? 'origin' : false,
-        pointRadius: 0,
-        pointHoverRadius: line ? 4 : 0,
+        pointRadius: s.marks ? 5 : 0,
+        pointStyle: s.marks ? 'rectRot' : undefined,
+        pointBackgroundColor: s.marks ? color : undefined,
+        showLine: !s.marks,
+        stepped: s.stepped ? 'before' : false,
+        pointHoverRadius: line ? (s.marks ? 7 : 4) : 0,
         spanGaps: true,
         tension: 0,
         isHidden: s.hidden
