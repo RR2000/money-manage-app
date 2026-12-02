@@ -46,6 +46,8 @@ export class FigureComponent {
   readonly deltaShare = input<number | null>(null);
   /** the period, e.g. "30 days" */
   readonly period = input('');
+  /** the period in full words, in place of "in {period}", e.g. "from Mar 2024 to Nov 2026" */
+  readonly span = input('');
   private i18n = inject(I18nService);
 
   readonly valueText = computed(() => {
@@ -59,7 +61,8 @@ export class FigureComponent {
     if (delta === null) {
       return '';
     }
-    const period = this.period() ? ' ' + this.i18n.t('delta.in', {period: this.period()}) : '';
+    const period = this.span() ? ' ' + this.span()
+      : this.period() ? ' ' + this.i18n.t('delta.in', {period: this.period()}) : '';
     if (delta === 0) {
       return this.i18n.t('delta.unchanged') + period;
     }

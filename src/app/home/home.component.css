@@ -8,6 +8,34 @@ a.small { font-weight: 600; }
   --icon-size: 15px; }
 .chip.synced { color: var(--muted); }
 
+/* net worth: the periods, the custom one by month, the button that makes the chart large */
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.btn.square { min-width: 44px; min-height: 44px; padding: 0; --icon-size: 20px; }
+.custom { display: flex; flex-wrap: wrap; gap: 8px 16px; min-width: 0; }
+.custom fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.custom legend { padding: 0 0 4px; font-size: .84rem; font-weight: 600; }
+.custom .pair { display: flex; gap: 6px; min-width: 0; }
+.custom select { min-width: 0; min-height: 44px; padding: 8px 10px; font-size: 1rem; border-radius: 8px; }
+
+/* the large chart: most of the window, over the page, scrolling only up and down inside */
+.overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px;
+  background: rgba(8, 12, 16, .6); }
+.dialog { width: 100%; max-width: 1400px; max-height: 100%; overflow-y: auto; overflow-x: hidden;
+  overscroll-behavior: contain; display: grid; gap: 12px; align-content: start; padding: 16px 18px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.dialog:focus { outline: none; }
+.dialog-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px 12px; align-items: center; }
+.dialog-head h2 { margin: 0; font-size: 1.1rem; font-weight: 700; }
+@media (max-width: 599px) {
+  .dialog-head { grid-template-columns: minmax(0, 1fr) auto; }
+  .dialog-head .ranges { grid-row: 2; grid-column: 1 / -1; justify-self: start; }
+}
+/* low window (phone on its side): the whole height for the chart */
+@media (max-height: 499px) {
+  .overlay { padding: 0; }
+  .dialog { max-width: none; height: 100%; border-radius: 0; border: 0; padding: 8px 12px; gap: 8px; }
+}
+
 /* to do: icon and words, the colour only helps */
 .todo { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .todo li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 6px 10px; align-items: start;
@@ -48,6 +76,10 @@ a.tile:hover { background: var(--surface-2); }
 
 @media (max-width: 960px) {
   .grid { grid-template-columns: minmax(0, 1fr); }
+}
+/* phone: the periods are easy to hit with a finger */
+@media (max-width: 839px) {
+  .ranges button { min-height: 44px; min-width: 44px; }
 }
 @media (max-width: 599px) {
   .chip.synced { display: none; }
