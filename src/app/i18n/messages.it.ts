@@ -320,6 +320,8 @@ export const it: Record<MessageKey, string> = {
   'costs.cadence.QUARTERLY': 'trimestrale',
   'costs.cadence.SEMIANNUAL': 'semestrale',
   'costs.cadence.ANNUAL': 'annuale',
+  'costs.cadence.BIENNIAL': 'ogni due anni',
+  'costs.cadence.QUADRENNIAL': 'ogni quattro anni',
   'costs.cadence.UNKNOWN': 'cadenza non nota',
   'sugg.title': 'Pagamenti ricorrenti trovati',
   'sugg.how': 'Pagamenti che tornano con una cadenza regolare e un importo simile, non ancora tra le spese fisse. Aggiungine uno e nasce una categoria fissa con una regola sul suo testo: da allora conta qui.',
