@@ -210,6 +210,47 @@ describe('Real estate', () => {
       expect(text(el.querySelector('.status'))).toContain('1 movement linked');
     });
 
+    it('sets the OMI zone and row, then reads the semesters from the site', () => {
+      const {fixture, el} = open();
+      button(el, 'Zone and row of the quotes').click();
+      http.expectOne('/api/realestate/omi/options').flush({types: ['Abitazioni civili', 'Abitazioni di tipo economico'],
+        conditions: ['NORMALE', 'OTTIMO', 'SCADENTE']});
+      fixture.detectChanges();
+      const page = fixture.componentInstance;
+      page.omiDraft = {...page.omiDraft, province: 'zz'};
+      page.loadOmiZones();
+      const zones = http.expectOne(r => r.url === '/api/realestate/omi/zones');
+      expect(zones.request.params.get('province')).toBe('ZZ');
+      expect(zones.request.params.get('municipality')).toBe('Z999');
+      zones.flush([{id: 'ZZ0001', code: 'C1', band: 'Semicentrale/EXAMPLE'}]);
+      page.pickOmiZone('C1');
+      page.omiDraft = {...page.omiDraft, type: 'Abitazioni di tipo economico', auto: true};
+      page.saveOmi(true);
+      const put = http.expectOne('/api/realestate/5/omi-settings');
+      expect(put.request.body).toEqual({province: 'ZZ', zone: 'C1', band: 'Semicentrale/EXAMPLE',
+        type: 'Abitazioni di tipo economico', condition: 'NORMALE', auto: true});
+      put.flush(put.request.body);
+      const read = http.expectOne('/api/realestate/5/omi/fetch');
+      expect(read.request.method).toBe('POST');
+      read.flush({added: 3, alreadyThere: 1, status: 'OK', checkedAt: '2026-12-02T08:00:00Z'});
+      http.expectOne('/api/realestate/5/details').flush(details({quotes: [{year: 2025, half: 1, start: '2025-01-01',
+        minPerM2: 900, maxPerM2: 1100, zone: 'C1', source: 'OMI_AUTO'}]}));
+      fixture.detectChanges();
+      expect(text(el.querySelector('.status'))).toContain('3 semesters read from the site');
+      expect(text(el)).toContain('from the site');
+      expect(text(el)).toContain('Agenzia delle Entrate - OMI (CC BY 4.0)');
+    });
+
+    it('says why a reading from the site stopped', () => {
+      const {fixture, el} = open(details({realEstate: {...details().realEstate, omiZone: 'C1', omiType: 'Box'}}));
+      button(el, 'Read from the site now').click();
+      http.expectOne('/api/realestate/5/omi/fetch').flush({added: 0, alreadyThere: 0, status: 'NO_ROW',
+        checkedAt: '2026-12-02T08:00:00Z'});
+      http.expectOne('/api/realestate/5/details').flush(details());
+      fixture.detectChanges();
+      expect(text(el.querySelector('[role=alert]'))).toContain('not in the quotes of the zone');
+    });
+
     it('saves a semester of OMI quotes', () => {
       const {fixture, el} = open();
       button(el, 'Add semester').click();

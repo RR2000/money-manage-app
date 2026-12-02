@@ -33,7 +33,43 @@ export interface Property {
   ownershipPercent: number | null;
   floor: string | null;
   yearBuilt: number | null;
+  /** where it is for the OMI quotes, which row is its own, and whether money reads them from the site */
+  omiProvince?: string | null;
+  omiZone?: string | null;
+  omiBand?: string | null;
+  omiType?: string | null;
+  omiCondition?: string | null;
+  omiAuto?: boolean;
+  /** the last reading from the site: when, and OK or a code */
+  omiCheckedAt?: string | null;
+  omiStatus?: string | null;
 }
+
+export interface OmiSettings {
+  province: string | null;
+  zone: string | null;
+  band: string | null;
+  type: string | null;
+  condition: string | null;
+  auto: boolean;
+}
+
+/** a zone of a municipality on the OMI site: its id there, its code (C2) and its band */
+export interface OmiZone {
+  id: string;
+  code: string;
+  band: string;
+}
+
+export interface OmiFetchResult {
+  added: number;
+  alreadyThere: number;
+  status: string;
+  checkedAt: string;
+}
+
+/** reading the semesters from the site makes two requests a semester with a pause: more time than a normal call */
+export const OMI_FETCH_TIMEOUT_MS = 120 * 1000;
 
 export type CoefficientCode = 'ENERGY' | 'CONDITION' | 'FLOOR' | 'EXPOSURE' | 'BUILDING' | 'EXTRAS';
 
@@ -111,6 +147,8 @@ export interface Quote {
   minPerM2: number;
   maxPerM2: number;
   zone: string | null;
+  /** MANUAL: typed in; OMI_AUTO: read from the Agenzia delle Entrate site */
+  source?: 'MANUAL' | 'OMI_AUTO';
 }
 
 export interface Valuation {
@@ -426,6 +464,24 @@ export class RealEstateService {
 
   deleteValuation(id: number, valuationId: number): Observable<unknown> {
     return this.http.delete(`${this.base}/${id}/valuations/${valuationId}`).pipe(timeout(CALL_TIMEOUT_MS));
+  }
+
+  putOmiSettings(id: number, settings: OmiSettings): Observable<OmiSettings> {
+    return this.http.put<OmiSettings>(`${this.base}/${id}/omi-settings`, settings).pipe(timeout(CALL_TIMEOUT_MS));
+  }
+
+  fetchOmi(id: number): Observable<OmiFetchResult> {
+    return this.http.post<OmiFetchResult>(`${this.base}/${id}/omi/fetch`, {}).pipe(timeout(OMI_FETCH_TIMEOUT_MS));
+  }
+
+  omiZones(province: string, municipality: string): Observable<OmiZone[]> {
+    return this.http.get<OmiZone[]>(`${this.base}/omi/zones`, {params: {province, municipality}})
+      .pipe(timeout(CALL_TIMEOUT_MS));
+  }
+
+  omiOptions(): Observable<{types: string[]; conditions: string[]}> {
+    return this.http.get<{types: string[]; conditions: string[]}>(`${this.base}/omi/options`)
+      .pipe(timeout(CALL_TIMEOUT_MS));
   }
 
   putFactors(id: number, factors: OwnFactor[]): Observable<OwnFactor[]> {

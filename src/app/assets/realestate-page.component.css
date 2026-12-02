@@ -12,7 +12,7 @@ app-page-header { margin-bottom: 0; }
 .big { margin: 0; font-size: 1.8rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .sub { display: block; font-size: .76rem; font-weight: 400; color: var(--muted); }
 .btn.small { min-height: 36px; padding: 4px 12px; font-size: .84rem; --icon-size: 15px; }
-.chip.mine { margin-left: 6px; font-size: .72rem; }
+.chip.mine, .cdesc .chip, .rows .chip { margin-left: 6px; font-size: .72rem; }
 .estimate-label { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; font-size: .85rem; color: var(--muted); }
 
 /* the breakdown: one row per step, the figure on the right */
@@ -50,7 +50,6 @@ app-page-header { margin-bottom: 0; }
   min-height: 44px; padding: 4px 0; font-size: .86rem; cursor: pointer; }
 .candidates input { width: 20px; height: 20px; }
 .cdesc { min-width: 0; overflow-wrap: anywhere; }
-.cdesc .chip { margin-left: 6px; font-size: .72rem; }
 .rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 0;
   border-bottom: 1px solid var(--line); align-items: baseline; }
 .rows li:last-child { border-bottom: 0; }
