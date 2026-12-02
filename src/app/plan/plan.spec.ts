@@ -305,3 +305,13 @@ describe('Plan page', () => {
     http.match('/api/plans/projection').forEach(r => r.flush(projection()));
   });
 });
+
+describe('Plan defaults from the real inflation', () => {
+  it('a new plan takes the real 10-year average when the server gives it, 2% otherwise', () => {
+    const m = {date: '2026-11-28', currency: 'EUR', value: 0, invested: 0, monthly: 0, monthlyMonths: 0,
+      historicalRate: null, since: null};
+    expect(newDraft('x', m, '2026-11-28', 2.3).inflation).toBe(2.3);
+    expect(newDraft('x', m, '2026-11-28', null).inflation).toBe(2);
+    expect(newDraft('x', m, '2026-11-28').inflation).toBe(2);
+  });
+});
