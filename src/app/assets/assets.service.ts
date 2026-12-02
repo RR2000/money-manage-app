@@ -41,6 +41,12 @@ export interface OtherAsset {
   valuedOn: string | null;
   /** a credit worth what is left of this debt on every day (money lent on with the same plan) */
   followsDebtId?: number | null;
+  /** a credit that follows the movements: the texts of the money given and repaid ("|" between texts) */
+  givenText?: string | null;
+  repaidText?: string | null;
+  /** by today: given and repaid (value = given - repaid) */
+  given?: number | null;
+  repaid?: number | null;
 }
 
 /**
@@ -68,6 +74,8 @@ export interface Debt {
   firstPayment?: string | null;
   payments?: number | null;
   planned?: boolean;
+  /** when the money arrived: owed from then (absent from older servers) */
+  disbursedOn?: string | null;
 }
 
 /** what counts today in one currency; debts are negative; net = the three together */
@@ -108,6 +116,9 @@ export interface AssetDraft {
   valuedOn: string;
   /** a credit that follows a debt; null: none */
   followsDebtId: number | null;
+  /** a credit that follows the movements of the money given and repaid */
+  givenText: string;
+  repaidText: string;
   // debt
   balance: number | null;
   annualRate: number | null;
@@ -117,6 +128,7 @@ export interface AssetDraft {
   principal: number | null;
   firstPayment: string;
   payments: number | null;
+  disbursedOn: string;
 }
 
 export type DraftField = keyof AssetDraft;
@@ -128,8 +140,9 @@ const MAX_AMOUNT = 1_000_000_000_000;
 
 export function emptyDraft(): AssetDraft {
   return {name: '', currency: 'EUR', address: '', purchaseDate: '', purchasePrice: null, value: null, monthlyRent: null,
-    monthlyExpenses: null, kind: 'VEHICLE', valuedOn: '', followsDebtId: null, balance: null, annualRate: null,
-    monthlyPayment: null, endDate: '', principal: null, firstPayment: '', payments: null};
+    monthlyExpenses: null, kind: 'VEHICLE', valuedOn: '', followsDebtId: null, givenText: '', repaidText: '',
+    balance: null, annualRate: null, monthlyPayment: null, endDate: '', principal: null, firstPayment: '', payments: null,
+    disbursedOn: ''};
 }
 
 export function draftOf(type: AssetType, item: RealEstate | OtherAsset | Debt): AssetDraft {
@@ -142,12 +155,13 @@ export function draftOf(type: AssetType, item: RealEstate | OtherAsset | Debt): 
       value: r.currentEstimatedValue, monthlyRent: r.monthlyRent, monthlyExpenses: r.monthlyExpenses});
   } else if (type === 'other') {
     const o = item as OtherAsset;
-    Object.assign(d, {kind: o.kind, value: o.value, valuedOn: o.valuedOn ?? '', followsDebtId: o.followsDebtId ?? null});
+    Object.assign(d, {kind: o.kind, value: o.value, valuedOn: o.valuedOn ?? '', followsDebtId: o.followsDebtId ?? null,
+      givenText: o.givenText ?? '', repaidText: o.repaidText ?? ''});
   } else {
     const debt = item as Debt;
     Object.assign(d, {balance: debt.balance, annualRate: debt.annualRate, monthlyPayment: debt.monthlyPayment,
       endDate: debt.endDate ?? '', principal: debt.principal ?? null, firstPayment: debt.firstPayment ?? '',
-      payments: debt.payments ?? null});
+      payments: debt.payments ?? null, disbursedOn: debt.disbursedOn ?? ''});
   }
   return d;
 }
@@ -213,7 +227,12 @@ export function validate(type: AssetType, d: AssetDraft, today: string): DraftEr
     set('purchaseDate', dateError(d.purchaseDate, today, false));
   } else if (type === 'other') {
     set('kind', OTHER_KINDS.includes(d.kind) ? undefined : 'assets.error.kind');
-    if (d.followsDebtId !== null) {
+    if (d.givenText.trim()) {
+      const texts = (t: string) => t.split('|').map(x => x.trim()).filter(x => x);
+      set('givenText', d.kind !== 'RECEIVABLE' || d.followsDebtId !== null ? 'assets.error.follows'
+        : [...texts(d.givenText), ...texts(d.repaidText)].some(x => x.length < 3) || d.givenText.length > 500
+          || d.repaidText.length > 500 ? 'assets.error.followsText' : undefined);
+    } else if (d.followsDebtId !== null) {
       set('followsDebtId', d.kind === 'RECEIVABLE' ? undefined : 'assets.error.follows');
     } else {
       set('value', amountError(d.value, true));
@@ -230,6 +249,8 @@ export function validate(type: AssetType, d: AssetDraft, today: string): DraftEr
       const n = Number(d.payments);
       set('payments', !Number.isInteger(n) || n < 1 || n > 600 ? 'assets.error.payments' : undefined);
       set('firstPayment', dateError(d.firstPayment, today, false));
+      set('disbursedOn', d.disbursedOn !== '' && d.disbursedOn > d.firstPayment ? 'assets.error.disbursed'
+        : dateError(d.disbursedOn, today, false));
     }
     set('balance', amountError(d.balance, !planned));
     set('monthlyPayment', amountError(d.monthlyPayment, false));
@@ -258,6 +279,8 @@ export const SERVER_ERRORS: Record<string, { key: MessageKey; field: DraftField 
   PLAN_PAYMENTS: {key: 'assets.error.payments', field: 'payments'},
   FOLLOWS_KIND: {key: 'assets.error.follows', field: 'followsDebtId'},
   FOLLOWS_DEBT: {key: 'assets.error.follows', field: 'followsDebtId'},
+  FOLLOWS_TEXT: {key: 'assets.error.followsText', field: 'givenText'},
+  PLAN_DISBURSED: {key: 'assets.error.disbursed', field: 'disbursedOn'},
   TOO_MANY: {key: 'assets.error.tooMany', field: null}
 };
 
@@ -274,13 +297,16 @@ export function requestOf(type: AssetType, d: AssetDraft): Record<string, unknow
       monthlyExpenses: num(d.monthlyExpenses)};
   }
   if (type === 'other') {
+    if (d.givenText.trim()) {
+      return {...common, kind: d.kind, givenText: d.givenText.trim(), repaidText: d.repaidText.trim() || null};
+    }
     return d.followsDebtId !== null ? {...common, kind: d.kind, followsDebtId: d.followsDebtId}
       : {...common, kind: d.kind, value: num(d.value), valuedOn: d.valuedOn || null};
   }
   const planned = !isEmpty(d.principal) && d.firstPayment !== '' && !isEmpty(d.payments);
   return {...common, balance: num(d.balance), annualRate: num(d.annualRate), monthlyPayment: num(d.monthlyPayment),
     endDate: d.endDate || null, principal: planned ? num(d.principal) : null, firstPayment: planned ? d.firstPayment : null,
-    payments: planned ? num(d.payments) : null};
+    payments: planned ? num(d.payments) : null, disbursedOn: planned && d.disbursedOn ? d.disbursedOn : null};
 }
 
 const URLS: Record<AssetType, string> = {

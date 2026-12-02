@@ -97,7 +97,8 @@ describe('Home', () => {
     fixture.detectChanges();
 
     expect(text(el.querySelector('app-figure .big'))).toBe('€180,000');
-    expect(text(el.querySelector('app-figure .delta'))).toBe('+\u2060€2,000 in 30 days (+1.1%)');
+    // the change over the range on screen (one year: from its first point)
+    expect(text(el.querySelector('app-figure .delta'))).toBe('+\u2060€15,000 in 1 year (+9.1%)');
     expect(el.querySelector('app-figure .delta app-icon')).toBeTruthy();
     expect(el.querySelector('app-chart canvas')?.getAttribute('aria-label')).toContain('Net worth from');
 

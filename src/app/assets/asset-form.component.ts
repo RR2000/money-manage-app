@@ -129,7 +129,22 @@ const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'JPY', 'SEK', 'NOK', 'DKK', 'PLN
               @if (errors().followsDebtId; as e) {<p class="ferr" [id]="uid + '-followsDebtId-err'"><app-icon name="error"/>{{ e | t }}</p>}
             </div>
           }
-          @if (draft.followsDebtId === null) {
+          @if (draft.kind === 'RECEIVABLE' && draft.followsDebtId === null) {
+            <div class="field">
+              <label [for]="uid + '-given'">{{ 'assets.field.given' | t }} <span class="opt">{{ 'assets.optional' | t }}</span></label>
+              <input [id]="uid + '-given'" name="givenText" [(ngModel)]="draft.givenText" maxlength="500" autocomplete="off"
+                     [attr.aria-invalid]="!!errors().givenText" [attr.aria-describedby]="hint('givenText')">
+              <p class="hint" [id]="uid + '-givenText-hint'">{{ 'assets.hint.given' | t }}</p>
+              @if (errors().givenText; as e) {<p class="ferr" [id]="uid + '-givenText-err'"><app-icon name="error"/>{{ e | t }}</p>}
+            </div>
+            @if (draft.givenText.trim()) {
+              <div class="field">
+                <label [for]="uid + '-repaid'">{{ 'assets.field.repaid' | t }} <span class="opt">{{ 'assets.optional' | t }}</span></label>
+                <input [id]="uid + '-repaid'" name="repaidText" [(ngModel)]="draft.repaidText" maxlength="500" autocomplete="off">
+              </div>
+            }
+          }
+          @if (draft.followsDebtId === null && !draft.givenText.trim()) {
           <div class="field">
             <label [for]="uid + '-value'">{{ 'assets.field.estimatedValue' | t }}</label>
             <input [id]="uid + '-value'" name="value" type="number" inputmode="decimal" min="0" step="any" [(ngModel)]="draft.value"
@@ -185,6 +200,12 @@ const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'JPY', 'SEK', 'NOK', 'DKK', 'PLN
             <input [id]="uid + '-firstPayment'" name="firstPayment" type="date" min="1900-01-01" [(ngModel)]="draft.firstPayment"
                    [attr.aria-invalid]="!!errors().firstPayment" [attr.aria-describedby]="err('firstPayment')">
             @if (errors().firstPayment; as e) {<p class="ferr" [id]="uid + '-firstPayment-err'"><app-icon name="error"/>{{ e | t }}</p>}
+          </div>
+          <div class="field">
+            <label [for]="uid + '-disbursedOn'">{{ 'assets.field.disbursedOn' | t }} <span class="opt">{{ 'assets.optional' | t }}</span></label>
+            <input [id]="uid + '-disbursedOn'" name="disbursedOn" type="date" min="1900-01-01" [(ngModel)]="draft.disbursedOn"
+                   [attr.aria-invalid]="!!errors().disbursedOn" [attr.aria-describedby]="err('disbursedOn')">
+            @if (errors().disbursedOn; as e) {<p class="ferr" [id]="uid + '-disbursedOn-err'"><app-icon name="error"/>{{ e | t }}</p>}
           </div>
           <div class="field">
             <label [for]="uid + '-payments'">{{ 'assets.field.payments' | t }} <span class="opt">{{ 'assets.optional' | t }}</span></label>

@@ -140,7 +140,9 @@
               </li>
             }
           </ul>
-          <p class="note"><app-icon name="info"/><span>{{ 'assets.debts.rule' | t }}</span></p>
+          @if (unplannedDebt()) {
+            <p class="note"><app-icon name="info"/><span>{{ 'assets.debts.rule' | t }}</span></p>
+          }
         } @else {
           <app-load-state state="empty" [emptyText]="'assets.debts.none' | t">
             <button type="button" class="btn primary" (click)="add('debt', $event)"><app-icon name="plus"/>{{ 'assets.add.debt' | t }}</button>

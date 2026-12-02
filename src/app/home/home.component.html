@@ -24,7 +24,7 @@
       </div>
       @if (state() === 'ready' && figure(); as f) {
         <app-figure [value]="f.value" [currency]="netWorth()!.currency" [delta]="f.delta" [deltaShare]="f.share"
-                    [period]="'home.period30' | t" [decimals]="0"/>
+                    [period]="period()" [decimals]="0"/>
         @if (excludedText()) {
           <p class="note"><app-icon name="info"/><span>{{ excludedText() }}</span></p>
         }
