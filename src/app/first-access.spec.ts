@@ -30,6 +30,8 @@ const EMPTY: Record<string, unknown> = {
   'POST /api/money-accounts/movements': {items: [], hasMore: false},
   'GET /api/banks/transactions/accounts': [],
   'GET /api/categories': {categories: [], rules: [], uncategorized: 0},
+  'GET /api/fixed-costs/suggestions': [],
+  'GET /api/derived-accounts': [],
   'GET /api/fixed-costs': {currency: 'EUR', months: 12, monthsUsed: 0, from: '2026-11-01', to: '2026-10-31',
     month: '2026-11', monthly: null, yearly: null, setAside: null, roundingStep: 10, thisMonth: 0.0, categories: [],
     upcoming: [], otherCurrencies: [], uncategorized: 0},
