@@ -1,4 +1,5 @@
-import {Component, inject, OnInit, signal} from '@angular/core';
+import {RevolutMergeComponent} from './revolut-merge.component';
+import {Component, computed, inject, OnInit, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {HttpClient, HttpHeaders} from '@angular/common/http';
 import {RouterLink} from '@angular/router';
@@ -44,7 +45,7 @@ interface BalanceRow {
  */
 @Component({
   selector: 'app-import-page',
-  imports: [FormsModule, RouterLink, TPipe, PageHeaderComponent, LoadStateComponent, IconComponent, SampleDataComponent],
+  imports: [FormsModule, RouterLink, TPipe, PageHeaderComponent, LoadStateComponent, IconComponent, SampleDataComponent, RevolutMergeComponent],
   template: `
     <div class="page">
       <app-page-header [title]="'nav.import' | t" [subtitle]="'import.subtitle' | t">
@@ -90,6 +91,8 @@ interface BalanceRow {
           </div>
         </form>
       </section>
+
+      <app-revolut-merge [accounts]="accountNames()"/>
 
       <section class="card" aria-labelledby="import-broker">
         <h2 id="import-broker"><span class="step" aria-hidden="true">2</span>{{ 'import.broker.title' | t }}</h2>
@@ -196,6 +199,8 @@ export class ImportPageComponent implements OnInit {
   readonly brokerOutcome = signal<Outcome | null>(null);
 
   readonly rows = signal<BalanceRow[]>([]);
+  /** the accounts there are, for the merge of a Revolut statement */
+  readonly accountNames = computed(() => this.rows().map(r => r.name));
   readonly accountsState = signal<LoadState>('loading');
   readonly balancesBusy = signal(false);
   readonly balancesMessage = signal<Outcome | null>(null);

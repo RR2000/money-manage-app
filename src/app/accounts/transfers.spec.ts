@@ -89,7 +89,7 @@ describe('Transfers', () => {
     section.kind = 'INVESTMENT';
     section.add();
     const add = http.expectOne('/api/transfers/rules');
-    expect(add.request.body).toEqual({pattern: 'Stichting Degiro', match: 'NAME', kind: 'INVESTMENT'});
+    expect(add.request.body).toEqual({pattern: 'Stichting Degiro', match: 'NAME', kind: 'INVESTMENT', validFrom: null});
     add.flush(overview({rules: [...overview().rules, {id: 6, pattern: 'stichting degiro', match: 'NAME', kind: 'INVESTMENT'}]}));
     fixture.detectChanges();
     expect(el.querySelectorAll('.rules li').length).toBe(2);
