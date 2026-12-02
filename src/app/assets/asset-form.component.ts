@@ -129,7 +129,7 @@ const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'JPY', 'SEK', 'NOK', 'DKK', 'PLN
               @if (errors().followsDebtId; as e) {<p class="ferr" [id]="uid + '-followsDebtId-err'"><app-icon name="error"/>{{ e | t }}</p>}
             </div>
           }
-          @if (draft.kind === 'RECEIVABLE' && draft.followsDebtId === null) {
+          @if (draft.kind === 'RECEIVABLE') {
             <div class="field">
               <label [for]="uid + '-given'">{{ 'assets.field.given' | t }} <span class="opt">{{ 'assets.optional' | t }}</span></label>
               <input [id]="uid + '-given'" name="givenText" [(ngModel)]="draft.givenText" maxlength="500" autocomplete="off"

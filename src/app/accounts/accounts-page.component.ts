@@ -42,6 +42,9 @@ import {TransfersComponent} from './transfers.component';
                 @if (account.balance !== null) {
                   <app-amount class="balance" [value]="account.balance" [currency]="account.currency"/>
                 }
+                @if (account.currency !== 'EUR' && account.balanceEur !== null && account.balanceEur !== undefined) {
+                  <span class="eur">{{ 'accounts.inEuro' | t: {amount: i18n.money(account.balanceEur, 'EUR')} }}</span>
+                }
                 <span class="meta">
                   @if (account.linked) {
                     <span class="chip good"><app-icon name="link"/>{{ 'accounts.linked.short' | t }}</span>
@@ -82,6 +85,7 @@ import {TransfersComponent} from './transfers.component';
     .list a:hover { background: var(--surface-2); }
     .name { font-weight: 600; overflow-wrap: anywhere; }
     .balance { font-weight: 700; grid-column: 2; grid-row: 1; text-align: right; }
+    .eur { grid-column: 2; grid-row: 2; text-align: right; font-size: .8rem; color: var(--muted); }
     .meta { grid-column: 1 / 3; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .8rem;
       color: var(--muted); }
     .chev { grid-column: 3; grid-row: 1 / 3; color: var(--muted); }

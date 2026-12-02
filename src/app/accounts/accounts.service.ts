@@ -21,6 +21,8 @@ export interface MoneyAccount {
   linked: boolean;
   balance: number | null;
   currency: string;
+  /** another currency: the balance in euro at today's ECB rate (null for euro, or without a rate) */
+  balanceEur?: number | null;
   /** a derived savings account: rebuilt from the transfers of another account */
   derived?: boolean;
 }

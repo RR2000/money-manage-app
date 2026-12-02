@@ -94,7 +94,10 @@ export class HomeComponent implements OnInit {
     if (!n) {
       return null;
     }
-    // the change over the range on screen: from its first point to today
+    // the change over the range on screen: from its first point to today; none for the whole history (it starts at 0)
+    if (this.range() === 'ALL') {
+      return {value: n.today.total, delta: null, share: null};
+    }
     const base = n.points.length ? n.points[0] : n.before;
     const delta = round(n.today.total - base.total);
     return {value: n.today.total, delta, share: base.total > 0 ? delta / base.total : null};

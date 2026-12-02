@@ -47,6 +47,8 @@ export interface OtherAsset {
   /** by today: given and repaid (value = given - repaid) */
   given?: number | null;
   repaid?: number | null;
+  /** lent on a loan (with followsDebtId): the interest of its plan covered by what came back */
+  interestCovered?: number | null;
 }
 
 /**
@@ -229,7 +231,7 @@ export function validate(type: AssetType, d: AssetDraft, today: string): DraftEr
     set('kind', OTHER_KINDS.includes(d.kind) ? undefined : 'assets.error.kind');
     if (d.givenText.trim()) {
       const texts = (t: string) => t.split('|').map(x => x.trim()).filter(x => x);
-      set('givenText', d.kind !== 'RECEIVABLE' || d.followsDebtId !== null ? 'assets.error.follows'
+      set('givenText', d.kind !== 'RECEIVABLE' ? 'assets.error.follows'
         : [...texts(d.givenText), ...texts(d.repaidText)].some(x => x.length < 3) || d.givenText.length > 500
           || d.repaidText.length > 500 ? 'assets.error.followsText' : undefined);
     } else if (d.followsDebtId !== null) {
@@ -298,7 +300,8 @@ export function requestOf(type: AssetType, d: AssetDraft): Record<string, unknow
   }
   if (type === 'other') {
     if (d.givenText.trim()) {
-      return {...common, kind: d.kind, givenText: d.givenText.trim(), repaidText: d.repaidText.trim() || null};
+      return {...common, kind: d.kind, givenText: d.givenText.trim(), repaidText: d.repaidText.trim() || null,
+        followsDebtId: d.followsDebtId};
     }
     return d.followsDebtId !== null ? {...common, kind: d.kind, followsDebtId: d.followsDebtId}
       : {...common, kind: d.kind, value: num(d.value), valuedOn: d.valuedOn || null};
