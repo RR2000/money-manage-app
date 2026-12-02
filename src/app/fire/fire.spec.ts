@@ -42,6 +42,9 @@ describe('FIRE', () => {
   afterEach(() => http.verify());
 
   const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  // the text of each row, its cells or parts joined by a space
+  const rows = (el: Element, selector: string) =>
+    Array.from(el.querySelectorAll(selector)).map(r => Array.from(r.children).map(text).join(' '));
 
   it('the FI dates with the age, the numbers, the levers; a category left out asks the numbers again', () => {
     const fixture = TestBed.createComponent(FirePageComponent);
@@ -54,9 +57,9 @@ describe('FIRE', () => {
     expect(tiles[1]).toContain('July 2046');
     expect(tiles[1]).toContain('at 56');
     expect(tiles[2]).toContain('not within 60 years');
-    expect(text(el)).toContain('At 3.5% a year €540,000');
+    expect(rows(el, 'li')).toContain('At 3.5% a year €540,000');
     expect(text(el)).toContain('Half of the expenses from part-time work (Coast/Barista FI)');
-    expect(text(el)).toContain('Casa €4,800 €5,000');
+    expect(rows(el, 'tbody tr')).toContain('Casa €4,800 €5,000');
 
     const page = fixture.componentInstance;
     page.toggleCategory(9);
