@@ -146,12 +146,16 @@ describe('Home', () => {
     call.flush(netWorth());
     fixture.detectChanges();
     expect(el.querySelector('app-chart')).toBeTruthy();
+    // the whole history starts at 0: no change line
+    expect(el.querySelector('app-figure .delta')).toBeNull();
 
     Array.from(el.querySelectorAll<HTMLButtonElement>('.ranges button')).find(b => text(b) === '6M')!.click();
     const six = netWorthCall();
     const from = new Date(six.request.params.get('from') + 'T00:00:00');
     expect(Math.round((Date.now() - from.getTime()) / 86400000)).toBeGreaterThan(170);
     six.flush(netWorth());
+    fixture.detectChanges();
+    expect(text(el.querySelector('app-figure .delta'))).toContain('in 6 months');
   });
 
   it('to do: consents about to end, failed syncs, prices that stopped; "Sync now" reloads', () => {

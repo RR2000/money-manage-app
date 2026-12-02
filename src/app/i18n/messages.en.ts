@@ -739,6 +739,7 @@ export const en = {
   'accounts.total': 'Total',
   'accounts.count': '{count} accounts',
   'accounts.linked.short': 'bank',
+  'accounts.inEuro': '≈ {amount} at today\'s rate',
   'accounts.last': 'last movement {date}',
   'account.balance': 'Balance',
   'account.balanceAt': 'Balance on {date}',

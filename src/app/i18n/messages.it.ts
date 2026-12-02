@@ -741,6 +741,7 @@ export const it: Record<MessageKey, string> = {
   'accounts.total': 'Totale',
   'accounts.count': '{count} conti',
   'accounts.linked.short': 'banca',
+  'accounts.inEuro': '≈ {amount} al cambio di oggi',
   'accounts.last': 'ultimo movimento {date}',
   'account.balance': 'Saldo',
   'account.balanceAt': 'Saldo al {date}',
