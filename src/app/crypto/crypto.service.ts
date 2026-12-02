@@ -40,7 +40,7 @@ export interface CryptoImportResult {
 }
 
 /** the exchanges whose files can be read */
-export const CRYPTO_SOURCES = ['REVOLUT'] as const;
+export const CRYPTO_SOURCES = ['REVOLUT', 'BINANCE'] as const;
 
 @Injectable({providedIn: 'root'})
 export class CryptoService {
