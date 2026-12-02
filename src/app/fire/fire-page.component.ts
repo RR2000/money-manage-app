@@ -29,7 +29,7 @@ import {apiErrorCode} from '../i18n/api-errors';
         <div class="tiles" [attr.aria-busy]="busy()">
           @for (s of d.result.scenarios; track s.key) {
             <div class="tile" [class.main]="s.key === 'BASE'">
-              <span class="label">{{ scenarioLabel(s.key) }} · {{ i18n.number(s.rate, 1, 2) }}% {{ 'fire.real' | t }}</span>
+              <span class="label">{{ scenarioLabel(s.key) }} · {{ i18n.number(s.rate, 0, 2) }}% {{ 'fire.real' | t }}</span>
               <span class="value">{{ s.fiMonth ? i18n.month(s.fiMonth) : ('fire.never' | t) }}</span>
               <span class="note">{{ s.age !== null ? ('fire.age' | t: {age: s.age}) : (d.settings.birthDate ? '' : ('fire.age.unknown' | t)) }}</span>
             </div>
@@ -42,7 +42,7 @@ import {apiErrorCode} from '../i18n/api-errors';
           <p class="text">{{ 'fire.numbers.how' | t: {expenses: money(d.result.expenses)} }}</p>
           <ul class="kv">
             @for (n of d.result.fiNumbers; track n.rate) {
-              <li><span>{{ 'fire.swr' | t: {rate: i18n.number(n.rate, 1, 2)} }}</span><strong>{{ money(n.fiNumber) }}</strong></li>
+              <li><span>{{ 'fire.swr' | t: {rate: i18n.number(n.rate, 0, 2)} }}</span><strong>{{ money(n.fiNumber) }}</strong></li>
             }
             <li><span>{{ 'fire.investable' | t }}</span><strong>{{ money(d.facts.investable) }}</strong></li>
           </ul>
