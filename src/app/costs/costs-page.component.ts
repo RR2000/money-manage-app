@@ -10,6 +10,7 @@ import {IconComponent} from '../ui/icon.component';
 import {CADENCE_LABELS, CostsService, FixedCosts, monthOnly, Upcoming} from './costs.service';
 import {MonthBarComponent} from './month-bar.component';
 import {CostSuggestionsComponent} from './cost-suggestions.component';
+import {PlannedExpensesComponent} from './planned-expenses.component';
 
 const PERIODS: { months: number; label: MessageKey }[] = [
   {months: 6, label: 'costs.period.6'},
@@ -20,12 +21,13 @@ const PERIODS: { months: number; label: MessageKey }[] = [
 /**
  * /costs, the fixed costs: what they cost a month and a year on average over the last complete months, how much to set
  * aside every month (rounded up), every fixed category as a bar with its amount written, and what comes next with its
- * expected day and cadence in words. Categories and rules are on /costs/rules.
+ * expected day and cadence in words; then the planned expenses (every few years, {@link PlannedExpensesComponent}).
+ * Categories and rules are on /costs/rules.
  */
 @Component({
   selector: 'app-costs-page',
   imports: [RouterLink, TPipe, PageHeaderComponent, LoadStateComponent, IconComponent, MonthBarComponent,
-    CostSuggestionsComponent],
+    CostSuggestionsComponent, PlannedExpensesComponent],
   templateUrl: './costs-page.component.html',
   styleUrl: './costs-page.component.css'
 })

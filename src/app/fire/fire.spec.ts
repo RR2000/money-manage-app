@@ -12,7 +12,7 @@ function answer(overrides: Partial<FireAnswer['result']> = {}): FireAnswer {
       savingIncrease: 0, ratePrudent: 2, rateBase: 4, rateOptimistic: 5.5, includeRealEstate: false,
       includeOtherAssets: false, includeDebts: true, excludedCategories: [], excludedMovements: [], pensionMonthly: null,
       pensionAge: null},
-    facts: {months: 12, fixedYearly: 6000, variableYearly: 12000, computedExpenses: 18000,
+    facts: {months: 12, fixedYearly: 5000, variableYearly: 12000, plannedYearly: 1000, computedExpenses: 18000,
       variableByCategory: [{categoryId: 4, category: 'Spesa', yearly: 7000, excluded: false},
         {categoryId: 9, category: 'Investimenti', yearly: 5000, excluded: false}],
       fixedCheck: [{categoryId: 2, category: 'Casa', planned: 4800, paid: 5000}], investments: 50000, cash: 10000,
@@ -60,6 +60,9 @@ describe('FIRE', () => {
     expect(rows(el, 'li')).toContain('At 3.5% a year €540,000');
     expect(text(el)).toContain('Half of the expenses from part-time work (Coast/Barista FI)');
     expect(rows(el, 'tbody tr')).toContain('Casa €4,800 €5,000');
+    // the planned expenses: their own line of the expenses, linked to where they are kept
+    expect(rows(el, 'li')).toContain('Planned expenses (every few years) €1,000');
+    expect(el.querySelector('a[href="/costs"]')).toBeTruthy();
 
     const page = fixture.componentInstance;
     page.toggleCategory(9);
