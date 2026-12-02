@@ -111,7 +111,7 @@ let lists = 0;
                   <span class="tag">{{ 'movements.transfer' | t }}</span>
                 }
                 @if (m.source !== 'DERIVED') {
-                  <button type="button" class="cat xfer" [class.on]="m.internalTransfer"
+                  <button type="button" class="xfer" [class.on]="m.internalTransfer"
                           [attr.aria-expanded]="openTransfer() === m.id" (click)="toggleTransfer(m.id)"
                           [title]="'movements.transfer.change' | t">
                     <app-icon name="sync"/>
@@ -200,17 +200,18 @@ let lists = 0;
     .amt { font-weight: 600; text-align: right; grid-row: 1 / span 2; grid-column: 2; }
     .m { grid-column: 1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
     .acc { font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
-    .cat { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 2px 10px; border-radius: 999px;
+    .cat, .xfer { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 2px 10px; border-radius: 999px;
       border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg); font-size: .78rem;
       cursor: pointer; max-width: 100%; text-align: left; --icon-size: 13px; }
-    .cat > span { overflow-wrap: anywhere; }
+    .cat > span, .xfer > span { overflow-wrap: anywhere; }
     .cat.none { border-style: dashed; color: var(--muted); }
-    .cat[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
-    .cat .by { color: var(--muted); }
+    .cat[aria-expanded="true"], .xfer[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+    .cat .by, .xfer .by { color: var(--muted); }
     .tag { display: inline-flex; align-items: center; font-size: .72rem; line-height: 1.6; border-radius: 5px;
       padding: 0 6px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
     .tag.est { font-style: italic; border-style: dashed; }
-    .cat .by::before { content: '· '; }
+    .cat .by::before, .xfer .by::before { content: '· '; }
+    .xfer { border-style: dashed; color: var(--muted); }
     .xfer.on { border-style: solid; border-color: var(--accent); color: var(--accent); }
     .choose { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px;
       border-radius: 10px; background: var(--surface-2); }

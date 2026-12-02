@@ -49,7 +49,7 @@ describe('Transfers', () => {
     const rows = Array.from(el.querySelectorAll('.row'));
     expect(text(rows[0].querySelector('.xfer'))).toContain('investment');
     expect(text(rows[1].querySelector('.xfer'))).toContain('transfer');
-    expect(rows[0].querySelector('.cat:not(.xfer)')).toBeNull();
+    expect(rows[0].querySelector('.cat')).toBeNull();
 
     buttons(el, 'Only transfers')[0].click();
     const only = http.expectOne('/api/money-accounts/a1b2c3d4e5f6/movements');
@@ -80,7 +80,8 @@ describe('Transfers', () => {
     fixture.detectChanges();
     expect(text(el)).toContain('12 between your accounts, 3 to or from investments · 1 chosen by you');
     expect(text(el)).toContain('Recognised as you: mario esempio');
-    expect(text(el.querySelector('.rules li'))).toContain('"satispay" The description has → Not a transfer');
+    expect(text(el.querySelector('.rules li .p'))).toBe('"satispay"');
+    expect(text(el.querySelector('.rules li .k'))).toBe('The description has → Not a transfer');
 
     const section = fixture.componentInstance;
     section.pattern = 'Stichting Degiro';
