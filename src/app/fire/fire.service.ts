@@ -45,6 +45,8 @@ export interface FireFacts {
   months: number;
   fixedYearly: number;
   variableYearly: number;
+  /** the planned expenses (every N years), a year in euro of today; in computedExpenses (absent from older servers) */
+  plannedYearly?: number;
   computedExpenses: number;
   variableByCategory: CategorySpend[];
   fixedCheck: FixedCheck[];

@@ -71,6 +71,9 @@ import {apiErrorCode} from '../i18n/api-errors';
           <ul class="kv">
             <li><span>{{ 'fire.fixed' | t }}</span><strong>{{ money(d.facts.fixedYearly) }}</strong></li>
             <li><span>{{ 'fire.variable' | t: {months: d.facts.months} }}</span><strong>{{ money(d.facts.variableYearly) }}</strong></li>
+            @if (d.facts.plannedYearly !== undefined) {
+              <li><span><a routerLink="/costs">{{ 'fire.planned' | t }}</a></span><strong>{{ money(d.facts.plannedYearly) }}</strong></li>
+            }
             <li class="total"><span>{{ 'fire.computed' | t }}</span><strong>{{ money(d.facts.computedExpenses) }}</strong></li>
           </ul>
           @if (d.facts.fixedYearly === 0) {<p class="hint"><a routerLink="/costs">{{ 'fire.noFixed' | t }}</a></p>}

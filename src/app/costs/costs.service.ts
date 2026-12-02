@@ -236,6 +236,19 @@ export class CostsService {
   fixedCosts(months = 12): Observable<FixedCosts> {
     return this.http.get<FixedCosts>('/api/fixed-costs', {params: {months}}).pipe(timeout(CALL_TIMEOUT_MS));
   }
+
+  plannedExpenses(): Observable<PlannedExpenses> {
+    return this.http.get<PlannedExpenses>('/api/planned-expenses').pipe(timeout(CALL_TIMEOUT_MS));
+  }
+
+  savePlanned(id: number | null, request: PlannedRequest): Observable<PlannedExpense> {
+    return (id === null ? this.http.post<PlannedExpense>('/api/planned-expenses', request)
+      : this.http.put<PlannedExpense>(`/api/planned-expenses/${id}`, request)).pipe(timeout(CALL_TIMEOUT_MS));
+  }
+
+  deletePlanned(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/planned-expenses/${id}`).pipe(timeout(CALL_TIMEOUT_MS));
+  }
 }
 
 /** A recurring payment found in the movements, not yet a fixed cost (GET /api/fixed-costs/suggestions). */
@@ -274,6 +287,45 @@ export interface AcceptedCost {
   category: string;
   ruleId: number;
   categorized: number;
+}
+
+/**
+ * A cost that comes back every few years (a car, a roof), GET /api/planned-expenses. Months are yyyy-MM. `amount` is in
+ * euro of `referenceMonth`, indexed with the real Italian inflation: `amountToday` in euro of today, `amountAtDue` in
+ * euro of `dueMonth` (the next due month from this month on); `monthlySetAside` = amountAtDue / (everyYears x 12);
+ * `yearly` = amountToday / everyYears (what FIRE counts).
+ */
+export interface PlannedExpense {
+  id: number;
+  name: string;
+  amount: number;
+  referenceMonth: string;
+  everyYears: number;
+  nextDue: string;
+  dueMonth: string;
+  amountToday: number;
+  amountAtDue: number;
+  monthlySetAside: number;
+  yearly: number;
+}
+
+export interface PlannedExpenses {
+  /** this month, yyyy-MM */
+  month: string;
+  /** percent a year, used after `indexLastMonth` (null: no index data) */
+  inflationRate: number;
+  indexLastMonth: string | null;
+  items: PlannedExpense[];
+  monthlySetAside: number;
+  yearly: number;
+}
+
+export interface PlannedRequest {
+  name: string;
+  amount: number;
+  referenceMonth: string;
+  everyYears: number;
+  nextDue: string;
 }
 
 /** the name of a month alone, "November" / "novembre", from yyyy-MM */

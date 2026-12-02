@@ -6,7 +6,7 @@ import {HttpTestingController, provideHttpClientTesting} from '@angular/common/h
 import {provideRouter} from '@angular/router';
 import {CostsPageComponent} from './costs-page.component';
 import {RulesPageComponent} from './rules-page.component';
-import {CategoriesOverview, FixedCosts, suggestPattern} from './costs.service';
+import {CategoriesOverview, FixedCosts, PlannedExpenses, suggestPattern} from './costs.service';
 import {MovementsComponent} from '../accounts/movements.component';
 import {Movement} from '../accounts/accounts.service';
 
@@ -25,6 +25,11 @@ function costs(overrides: Partial<FixedCosts> = {}): FixedCosts {
       {categoryId: 2, category: 'Assicurazione di prova', ruleId: null, rule: null, currency: 'EUR', cadence: 'UNKNOWN',
         expectedOn: null, amount: 30, last: '2026-06-03', payments: 1, late: false}],
     otherCurrencies: [], uncategorized: 3, ...overrides};
+}
+
+function planned(overrides: Partial<PlannedExpenses> = {}): PlannedExpenses {
+  return {month: '2026-11', inflationRate: 2, indexLastMonth: '2026-10', items: [], monthlySetAside: 0, yearly: 0,
+    ...overrides};
 }
 
 function overview(overrides: Partial<CategoriesOverview> = {}): CategoriesOverview {
@@ -65,6 +70,7 @@ describe('Fixed costs', () => {
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('app-load-state [role=status]')).toBeTruthy();
     http.expectOne('/api/fixed-costs/suggestions').flush([]);
+    http.expectOne('/api/planned-expenses').flush(planned());
     const call = http.expectOne(r => r.url === '/api/fixed-costs');
     expect(call.request.params.get('months')).toBe('12');
     call.flush(costs());
@@ -111,6 +117,7 @@ describe('Fixed costs', () => {
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
     http.expectOne('/api/fixed-costs/suggestions').flush([]);
+    http.expectOne('/api/planned-expenses').flush(planned());
     http.expectOne(r => r.url === '/api/fixed-costs').flush('', {status: 500, statusText: 'Server Error'});
     fixture.detectChanges();
     button(el, 'Retry').click();
@@ -130,6 +137,7 @@ describe('Fixed costs', () => {
     const luce = {...fibra, key: 'luce spa', name: 'Luce Spa', pattern: 'luce spa', cadence: 'BIMONTHLY', average: 88.4,
       last: 95.1, payments: 6};
     http.expectOne('/api/fixed-costs/suggestions').flush([fibra, luce]);
+    http.expectOne('/api/planned-expenses').flush(planned());
     http.expectOne(r => r.url === '/api/fixed-costs').flush(costs({categories: [], upcoming: [], uncategorized: 0}));
     fixture.detectChanges();
     const items = Array.from(el.querySelectorAll('app-cost-suggestions .items li'));
