@@ -108,6 +108,7 @@
                      [(ngModel)]="f.inflation" (ngModelChange)="changed()" [attr.aria-invalid]="!!fieldError('inflation')"
                      [attr.aria-describedby]="fieldError('inflation') ? 'p-inflation-err' : null"><span class="unit" aria-hidden="true">%</span></span>
               @if (fieldError('inflation'); as e) {<p class="ferr" id="p-inflation-err"><app-icon name="error"/>{{ e | t }}</p>}
+              @if (inflationText()) {<p class="hint inflation-src">{{ inflationText() }}</p>}
             </div>
             <div class="field">
               <label for="p-tax">{{ 'plan.field.tax' | t }}</label>

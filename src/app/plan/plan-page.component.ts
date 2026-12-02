@@ -141,6 +141,17 @@ export class PlanPageComponent implements OnInit, OnDestroy {
 
   readonly plans = computed(() => this.overview()?.plans ?? []);
 
+  /** "Real Italian inflation: 10-year average 2.2%, last 12 months 1.6% · Eurostat HICP ..., data to Oct 2026" */
+  readonly inflationText = computed(() => {
+    const inf = this.overview()?.inflation;
+    if (!inf || !inf.available || inf.tenYearAverage === null) {
+      return '';
+    }
+    const pct = (v: number | null) => v === null ? '–' : this.i18n.number(v, 1, 2) + '%';
+    return this.i18n.t('plan.inflation.real', {avg: pct(inf.tenYearAverage), last: pct(inf.last12Months),
+      source: inf.source, month: this.i18n.month(inf.lastMonth)});
+  });
+
   ngOnInit(): void {
     this.routeSub = this.route.paramMap.subscribe(params => {
       const id = params.get('id');
@@ -222,7 +233,7 @@ export class PlanPageComponent implements OnInit, OnDestroy {
     }
     this.plan.set(null);
     this.creating.set(true);
-    this.form = newDraft(this.i18n.t('plan.defaultName'), money, this.today);
+    this.form = newDraft(this.i18n.t('plan.defaultName'), money, this.today, this.overview()?.inflation?.defaultRate);
     this.loaded = null;
     this.projection.set(null);
     this.mc.set(null);

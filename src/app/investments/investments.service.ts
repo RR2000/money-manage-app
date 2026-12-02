@@ -51,6 +51,9 @@ export interface Performance {
   simple: number | null;
   twr: number | null;
   twrYearly: number | null;
+  /** the real Italian inflation a year over the same period, and the XIRR above it (null without data) */
+  inflation?: number | null;
+  realXirr?: number | null;
 }
 
 /** one ISIN against its target, in percent of the portfolio; gap > 0: buy about that much */

@@ -16,6 +16,8 @@ export interface NetWorthPoint {
   /** what is left today, also on the days before */
   debts: number;
   total: number;
+  /** the total in euro of today (real Italian inflation from that month), absent from older servers */
+  realTotal?: number;
 }
 
 /** GET /api/net-worth: from `from`, the end of every month and today; only euro, the rest counted in `excluded`. */

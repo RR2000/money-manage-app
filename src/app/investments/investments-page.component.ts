@@ -83,7 +83,10 @@ export class InvestmentsPageComponent implements OnInit, OnDestroy {
       {label: this.i18n.t('inv.net'), value: signed(t.netGain), sign: sign(t.netGain),
         note: this.i18n.t('inv.net.note', {rate: this.i18n.percent(d.taxRate, 0), tax: m(t.tax)})},
       {label: this.i18n.t('inv.xirr'), value: perf.xirr === null ? '–' : signedPercent(this.i18n, perf.xirr),
-        sign: sign(perf.xirr), note: this.i18n.t('inv.xirr.note')},
+        sign: sign(perf.xirr), note: this.i18n.t('inv.xirr.note')
+          + (perf.realXirr === null || perf.realXirr === undefined || perf.inflation === null || perf.inflation === undefined
+            ? '' : ' · ' + this.i18n.t('inv.xirr.real', {real: signedPercent(this.i18n, perf.realXirr),
+              inflation: this.i18n.percent(perf.inflation, 1)}))},
       {label: this.i18n.t('inv.twr'), value: perf.twrYearly === null ? '–' : signedPercent(this.i18n, perf.twrYearly),
         sign: sign(perf.twrYearly), note: perf.twr === null ? this.i18n.t('inv.twr.note.none')
           : this.i18n.t('inv.twr.note', {share: signedPercent(this.i18n, perf.twr)})}

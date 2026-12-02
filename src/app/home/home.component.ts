@@ -103,6 +103,11 @@ export class HomeComponent implements OnInit {
     const points = n?.points ?? [];
     const series: ChartSeries[] = [{name: this.i18n.t('home.netWorth'), values: points.map(p => p.total), area: true,
       width: 2.5}];
+    // the same in euro of today (real inflation), dashed, when the server gives it and it differs somewhere
+    if (points.some(p => p.realTotal !== undefined && Math.abs(p.realTotal - p.total) >= 1)) {
+      series.push({name: this.i18n.t('home.netWorth.real'), values: points.map(p => p.realTotal ?? p.total), dash: 1,
+        color: 1, width: 1.5});
+    }
     const first = points[0];
     const last = points.at(-1);
     const aria = first && last ? this.i18n.t('home.chart', {from: this.i18n.date(first.date), to: this.i18n.date(last.date),

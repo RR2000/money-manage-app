@@ -147,6 +147,24 @@ export interface PlanSummary {
 export interface PlansOverview {
   money: MoneyInputs;
   plans: PlanSummary[];
+  /** the real Italian inflation (GET /api/inflation): its defaultRate is the inflation of a new plan */
+  inflation?: InflationInfo | null;
+}
+
+/** Real Italian inflation from an official open series (rates in percent a year). */
+export interface InflationInfo {
+  source: string;
+  series: string;
+  firstMonth: string | null;
+  lastMonth: string | null;
+  last12Months: number | null;
+  tenYearAverage: number | null;
+  twentyYearAverage: number | null;
+  defaultRate: number;
+  sourceUpdated: string | null;
+  fetchedAt: string | null;
+  lastError: string | null;
+  available: boolean;
 }
 
 /** the form: numbers as the number inputs give them (null when empty or not a number) */
@@ -332,7 +350,8 @@ export function draftOf(name: string, c: PlanConfig, money: MoneyInputs | null):
 }
 
 /** a new plan from money's values: 20 years ahead (the end of that year), the default rates, no events */
-export function newDraft(name: string, money: MoneyInputs, today: string): PlanDraft {
+/** {@code inflation}: the default inflation (the real 10-year average from the server); DEFAULTS' 2% without it */
+export function newDraft(name: string, money: MoneyInputs, today: string, inflation?: number | null): PlanDraft {
   return {
     name,
     targetDate: `${Number(today.substring(0, 4)) + 20}-12-31`,
@@ -340,6 +359,7 @@ export function newDraft(name: string, money: MoneyInputs, today: string): PlanD
     invested: money.invested, investedOwn: false,
     monthly: money.monthly, monthlyOwn: false,
     ...DEFAULTS,
+    ...(inflation === null || inflation === undefined ? {} : {inflation}),
     events: []
   };
 }

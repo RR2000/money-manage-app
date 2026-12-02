@@ -29,7 +29,7 @@
           <p class="note"><app-icon name="info"/><span>{{ excludedText() }}</span></p>
         }
         @if (chartState() === 'ready') {
-          <app-chart [labels]="chart().labels" [series]="chart().series" [height]="220" [legend]="false"
+          <app-chart [labels]="chart().labels" [series]="chart().series" [height]="220" [legend]="chart().series.length > 1"
                      [currency]="netWorth()!.currency" [ariaLabel]="chart().aria"/>
         } @else {
           <app-load-state [state]="chartState()" shape="chart" (retry)="loadNetWorth(true)"/>
