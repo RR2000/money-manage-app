@@ -16,7 +16,7 @@ function costs(overrides: Partial<FixedCosts> = {}): FixedCosts {
     monthly: 612.4, yearly: 7348.8, setAside: 620, roundingStep: 10, thisMonth: 418,
     categories: [
       {id: 1, name: 'Casa di prova', total: 6000, monthly: 500, yearly: 6000, thisMonth: 400, movements: 12},
-      {id: 2, name: 'Assicurazione di prova', total: 540, monthly: 45, yearly: 540, thisMonth: 0, movements: 1}],
+      {id: 2, name: 'Assicurazione di prova', total: 540, monthly: 45, yearly: 540, thisMonth: 0, movements: 1, estimate: true}],
     upcoming: [
       {categoryId: 1, category: 'Casa di prova', ruleId: 3, rule: 'affitto', currency: 'EUR', cadence: 'MONTHLY',
         expectedOn: '2026-12-01', amount: 500, last: '2026-11-01', payments: 12, late: false},
@@ -84,6 +84,7 @@ describe('Fixed costs', () => {
     expect((bars[0].querySelector('.track i') as HTMLElement).style.width).toBe('100%');
     expect((bars[1].querySelector('.track i') as HTMLElement).style.width).toBe('9%');
     expect(text(bars[1].querySelector('.sub'))).toBe('€540 a year · €0 this month');
+    expect(text(bars[1].querySelector('.name'))).toBe('Assicurazione di prova · estimate');
 
     expect(text(el.querySelector('#costs-month'))).toBe('November so far');
     expect(text(el.querySelector('app-month-bar .share'))).toBe('68% of the monthly average');
@@ -207,11 +208,18 @@ describe('Fixed costs', () => {
     expect(text(el.querySelector('#cat-name-err'))).toBe('There is already a category with this name.');
     expect(el.querySelector('#cat-name')?.getAttribute('aria-invalid')).toBe('true');
     type(el.querySelector('#cat-name'), 'Bollette di prova');
+    // a fixed cost can be an estimate: more than 0, said next to its field
+    type(el.querySelector('#cat-estimate'), '-5');
+    fixture.detectChanges();
+    button(el, 'Save').click();
+    fixture.detectChanges();
+    expect(text(el.querySelector('#cat-estimate-err'))).toBe('Write an amount more than 0, up to 1,000,000.');
+    type(el.querySelector('#cat-estimate'), '1200');
     fixture.detectChanges();
     button(el, 'Save').click();
     const created = http.expectOne('/api/categories');
     expect(created.request.method).toBe('POST');
-    expect(created.request.body).toEqual({name: 'Bollette di prova', fixed: true});
+    expect(created.request.body).toEqual({name: 'Bollette di prova', fixed: true, estimatedYearly: 1200});
     created.flush({id: 5, name: 'Bollette di prova', fixed: true, movements: 0, rules: 0});
     http.expectOne('/api/categories').flush(overview());
     fixture.detectChanges();
