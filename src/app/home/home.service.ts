@@ -15,6 +15,8 @@ export interface NetWorthPoint {
   otherAssets: number;
   /** the pension funds: owned, but locked until their access age (absent from older servers) */
   pension?: number;
+  /** the crypto at the exchanges, at the prices of that day (absent from older servers) */
+  crypto?: number;
   /** what is left today, also on the days before */
   debts: number;
   total: number;
