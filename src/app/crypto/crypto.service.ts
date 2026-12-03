@@ -65,6 +65,36 @@ export interface CryptoWallet {
   lastDay: string | null;
   balances: WalletBalance[];
   value: number;
+  /** the history from the indexer: the first block not read yet (0: not started), when, what stopped it */
+  historyNextBlock?: number;
+  historyScannedAt?: string | null;
+  historyError?: string | null;
+  historyTransfers?: number;
+}
+
+/** what the server judged a token of the history: VALUED, ILLIQUID, UNPRICED, SPAM, PENDING */
+export type TokenVerdict = 'VALUED' | 'ILLIQUID' | 'UNPRICED' | 'SPAM' | 'PENDING';
+/** the user's say on a token, on top of the verdict; null: the verdict */
+export type TokenChoice = 'WHITELIST' | 'SPAM' | 'HIDDEN';
+
+/** a token seen in the history of the wallets (name and symbol are the token's own: text only, never a link) */
+export interface WalletToken {
+  chain: string;
+  contract: string;
+  symbol: string;
+  name: string | null;
+  verdict: TokenVerdict | null;
+  reason: string | null;
+  choice: TokenChoice | null;
+  /** in the holdings and the totals */
+  counted: boolean;
+  /** counted although it has no price or too little liquidity (whitelisted) */
+  illiquid: boolean;
+  /** its name in the holdings, when counted */
+  asset: string | null;
+  priceId: string | null;
+  liquidityUsd: number | null;
+  volumeUsd: number | null;
 }
 
 /** GET /api/crypto/wallets */
@@ -77,6 +107,8 @@ export interface CryptoWallets {
   /** what is read: the coin and the tokens of the list */
   assets: string[];
   wallets: CryptoWallet[];
+  /** the tokens seen in the history (none without an indexer) */
+  tokens?: WalletToken[];
 }
 
 export interface CryptoWalletRequest {
@@ -114,6 +146,17 @@ export class CryptoService {
 
   deleteWallet(id: number): Observable<void> {
     return this.http.delete<void>(`/api/crypto/wallets/${id}`).pipe(timeout(CALL_TIMEOUT_MS));
+  }
+
+  /** the user's say on a token: WHITELIST, SPAM, HIDDEN, or null for the server's verdict */
+  chooseToken(contract: string, choice: TokenChoice | null): Observable<WalletToken> {
+    return this.http.put<WalletToken>(`/api/crypto/wallets/tokens/${encodeURIComponent(contract)}`, {choice})
+      .pipe(timeout(CALL_TIMEOUT_MS));
+  }
+
+  /** the history of every wallet read again by the server, in the background */
+  readHistory(): Observable<void> {
+    return this.http.post<void>('/api/crypto/wallets/history', null).pipe(timeout(CALL_TIMEOUT_MS));
   }
 
   /** every wallet read now by the server: a few seconds a wallet */
