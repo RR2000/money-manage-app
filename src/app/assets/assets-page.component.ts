@@ -11,7 +11,8 @@ import {IconComponent} from '../ui/icon.component';
 import {AssetFormComponent, FormTarget} from './asset-form.component';
 import {PensionFundsComponent} from './pension-funds.component';
 import {TaxRegimesComponent} from './tax-regimes.component';
-import {liabilityMeta, liabilityName, liabilityStatus, TaxesOverview, TaxesService, TaxLiability} from './taxes.service';
+import {liabilityMeta, liabilityName, liabilityProvisional, liabilityStatus, TaxesOverview, TaxesService, TaxLiability}
+  from './taxes.service';
 import {AssetsAnswer, AssetsService, AssetsTotal, AssetType, Debt, draftOf, emptyDraft, OtherAsset, payoffText,
   RealEstate} from './assets.service';
 
@@ -221,6 +222,10 @@ export class AssetsPageComponent implements OnInit, OnDestroy {
 
   taxName(l: TaxLiability): string {
     return liabilityName(this.i18n, l);
+  }
+
+  taxProvisional(l: TaxLiability): boolean {
+    return liabilityProvisional(l, this.today());
   }
 
   taxMeta(l: TaxLiability): string {

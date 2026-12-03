@@ -1,11 +1,11 @@
-import {Component, DestroyRef, inject, OnInit, output, signal} from '@angular/core';
+import {Component, computed, DestroyRef, inject, OnInit, output, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {I18nService} from '../i18n/i18n.service';
 import {TPipe} from '../i18n/t.pipe';
 import {MessageKey} from '../i18n/messages.en';
 import {IconComponent} from '../ui/icon.component';
 import {apiErrorCode, apiErrorText} from '../i18n/api-errors';
-import {CryptoService, CryptoWallet, CryptoWallets} from './crypto.service';
+import {CryptoService, CryptoWallet, CryptoWallets, TokenChoice, WalletToken} from './crypto.service';
 
 /** lowercase or not: the server keeps it lowercase */
 export const WALLET_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
@@ -16,8 +16,10 @@ export const FIRST_READING_MS = 6000;
 /**
  * The watch-only wallets, on the crypto page: added by their public address (BSC), read by the server once a day and
  * when asked, with the balances of the last reading. Their holdings are a source of their own in the overview and in
- * the net worth from the first reading on; before it nothing is known (that needs an indexer key), so the cost of a
- * wallet is its value at the first reading.
+ * the net worth from the first reading on; with an indexer the server also reads their history and lists the tokens
+ * seen in it: the counted ones (valued, or whitelisted by the user: "illiquid" when they have no price or too little
+ * liquidity), and the others in a closed list (unpriced, illiquid, spam), where the user can whitelist, mark as spam
+ * or hide each one.
  */
 @Component({
   selector: 'app-crypto-wallets',
@@ -37,6 +39,8 @@ export const FIRST_READING_MS = 6000;
         <p class="note"><app-icon name="info"/><span>{{ 'crypto.wallets.how' | t: {assets: d.assets.join(', ')} }}</span></p>
         @if (!d.historyConfigured) {
           <p class="note"><app-icon name="info"/><span>{{ 'crypto.wallets.history' | t }}</span></p>
+        } @else {
+          <p class="note"><app-icon name="info"/><span>{{ 'crypto.wallets.historyOn' | t }}</span></p>
         }
         @if (!d.enabled) {
           <p class="note"><app-icon name="warn"/><span>{{ 'crypto.wallets.off' | t }}</span></p>
@@ -62,6 +66,16 @@ export const FIRST_READING_MS = 6000;
               </span>
               @if (w.lastError) {
                 <span class="meta bad"><app-icon name="warn"/>{{ lastError(w.lastError) }}</span>
+              }
+              @if (data()!.historyConfigured) {
+                <span class="meta">
+                  @if (w.historyScannedAt) {
+                    {{ 'crypto.wallets.historyRead' | t: {count: w.historyTransfers ?? 0, date: i18n.dateTime(w.historyScannedAt)} }}
+                  } @else {
+                    {{ 'crypto.wallets.historyPending' | t }}
+                  }
+                  @if (w.historyError) { · {{ 'crypto.wallets.historyError' | t: {code: w.historyError} }} }
+                </span>
               }
               @if (w.lastRefreshAt) {
                 @if (w.balances.length) {
@@ -93,6 +107,68 @@ export const FIRST_READING_MS = 6000;
         </ul>
       } @else if (data()) {
         <p class="small">{{ 'crypto.wallets.none' | t }}</p>
+      }
+
+      @if (counted().length) {
+        <h3 class="sub-title">{{ 'crypto.wallets.tokens.counted' | t }}</h3>
+        <ul class="tokens" [attr.aria-label]="'crypto.wallets.tokens.counted' | t">
+          @for (k of counted(); track k.contract) {
+            <li>
+              <span class="tname">{{ k.asset ?? k.symbol }} @if (k.name) {<span class="sub">· {{ k.name }}</span>}</span>
+              <span class="tags">
+                @if (k.illiquid) {<span class="tag warn"><app-icon name="warn"/>{{ 'crypto.wallets.tokens.illiquid' | t }}</span>}
+                @if (k.choice === 'WHITELIST') {<span class="tag">{{ 'crypto.wallets.tokens.whitelisted' | t }}</span>}
+              </span>
+              <span class="meta address">{{ k.contract }}</span>
+              @if (k.choice === 'WHITELIST') {
+                <span class="acts">
+                  <button type="button" class="btn small" (click)="choose(k, null)" [disabled]="busy()">
+                    {{ 'crypto.wallets.tokens.reset' | t }}<span class="sr-only"> {{ k.symbol }}</span></button>
+                </span>
+              } @else if (k.reason !== 'LISTED') {
+                <span class="acts">
+                  <button type="button" class="btn small" (click)="choose(k, 'SPAM')" [disabled]="busy()">
+                    {{ 'crypto.wallets.tokens.markSpam' | t }}<span class="sr-only"> {{ k.symbol }}</span></button>
+                </span>
+              }
+            </li>
+          }
+        </ul>
+      }
+
+      @if (notCounted().length) {
+        <details class="others">
+          <summary>{{ 'crypto.wallets.tokens.others' | t: {count: notCounted().length} }}</summary>
+          <p class="note"><app-icon name="info"/><span>{{ 'crypto.wallets.tokens.othersHow' | t }}</span></p>
+          <ul class="tokens">
+            @for (k of notCounted(); track k.contract) {
+              <li>
+                <span class="tname">{{ k.symbol }} @if (k.name) {<span class="sub">· {{ k.name }}</span>}</span>
+                <span class="tags"><span class="tag">{{ verdictText(k) }}</span></span>
+                <span class="meta address">{{ k.contract }}</span>
+                <span class="acts">
+                  <button type="button" class="btn small" (click)="choose(k, 'WHITELIST')" [disabled]="busy()">
+                    {{ 'crypto.wallets.tokens.whitelist' | t }}<span class="sr-only"> {{ k.symbol }}</span></button>
+                  @if (k.choice !== 'SPAM' && k.verdict !== 'SPAM') {
+                    <button type="button" class="btn small" (click)="choose(k, 'SPAM')" [disabled]="busy()">
+                      {{ 'crypto.wallets.tokens.markSpam' | t }}<span class="sr-only"> {{ k.symbol }}</span></button>
+                  }
+                  <button type="button" class="btn small" (click)="choose(k, 'HIDDEN')" [disabled]="busy()">
+                    {{ 'crypto.wallets.tokens.hide' | t }}<span class="sr-only"> {{ k.symbol }}</span></button>
+                  @if (k.choice) {
+                    <button type="button" class="btn small" (click)="choose(k, null)" [disabled]="busy()">
+                      {{ 'crypto.wallets.tokens.reset' | t }}<span class="sr-only"> {{ k.symbol }}</span></button>
+                  }
+                </span>
+              </li>
+            }
+          </ul>
+          @if (hidden().length) {
+            <p class="small">{{ 'crypto.wallets.tokens.hidden' | t: {count: hidden().length} }}
+              <button type="button" class="btn small" (click)="showHidden.set(!showHidden())">
+                {{ (showHidden() ? 'crypto.wallets.tokens.hideHidden' : 'crypto.wallets.tokens.showHidden') | t }}</button></p>
+          }
+        </details>
       }
 
       @if (data()?.enabled) {
@@ -156,6 +232,18 @@ export const FIRST_READING_MS = 6000;
     .field input[aria-invalid="true"] { border-color: var(--bad); border-width: 2px; }
     .hint { margin: 0; font-size: .78rem; color: var(--muted); }
     .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+    .sub-title { margin: 16px 0 0; font-size: 1rem; }
+    .tokens { list-style: none; margin: 8px 0 0; padding: 0; }
+    .tokens > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 0;
+      border-bottom: 1px solid var(--line); align-items: baseline; }
+    .tokens .meta, .tokens .acts { grid-column: 1 / -1; }
+    .tname { font-weight: 700; overflow-wrap: anywhere; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+    .tag { display: inline-flex; gap: 4px; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: .75rem;
+      font-weight: 600; border: 1px solid var(--line); background: var(--surface-2); --icon-size: 13px; }
+    .tag.warn { border-color: var(--bad); }
+    .others { margin-top: 16px; }
+    .others summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
   `]
 })
 export class CryptoWalletsComponent implements OnInit {
@@ -170,6 +258,13 @@ export class CryptoWalletsComponent implements OnInit {
   readonly status = signal('');
   readonly confirming = signal<number | null>(null);
   readonly addressInvalid = signal(false);
+  readonly showHidden = signal(false);
+  /** the tokens in the holdings */
+  readonly counted = computed(() => (this.data()?.tokens ?? []).filter(k => k.counted));
+  /** not counted: unpriced, illiquid, spam, pending (the hidden ones only when asked) */
+  readonly notCounted = computed(() => (this.data()?.tokens ?? [])
+    .filter(k => !k.counted && (k.choice !== 'HIDDEN' || this.showHidden())));
+  readonly hidden = computed(() => (this.data()?.tokens ?? []).filter(k => k.choice === 'HIDDEN'));
   chain = 'BSC';
   address = '';
   label = '';
@@ -223,6 +318,43 @@ export class CryptoWalletsComponent implements OnInit {
         this.status.set(this.i18n.t('crypto.wallets.added', {label: w.label}));
         this.load();
         // the first reading runs on the server now
+        this.timer = setTimeout(() => {
+          this.timer = null;
+          this.load();
+          this.changed.emit();
+        }, FIRST_READING_MS);
+      },
+      error: e => this.fail(e)
+    });
+  }
+
+  /** why a token is not counted, in words */
+  verdictText(k: WalletToken): string {
+    if (k.choice === 'SPAM' || k.choice === 'HIDDEN') {
+      return this.i18n.t(k.choice === 'SPAM' ? 'crypto.wallets.tokens.verdict.markedSpam' : 'crypto.wallets.tokens.verdict.hidden');
+    }
+    const reason = `crypto.wallets.tokens.reason.${k.reason}` as MessageKey;
+    if (k.verdict === 'SPAM' && k.reason && this.i18n.has(reason)) {
+      return this.i18n.t(reason);
+    }
+    const key = `crypto.wallets.tokens.verdict.${k.verdict ?? 'PENDING'}` as MessageKey;
+    return this.i18n.has(key) ? this.i18n.t(key) : String(k.verdict);
+  }
+
+  choose(k: WalletToken, choice: TokenChoice | null): void {
+    if (this.busy()) {
+      return;
+    }
+    this.reset();
+    this.busy.set(true);
+    this.service.chooseToken(k.contract, choice).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.status.set(this.i18n.t(choice === 'WHITELIST' ? 'crypto.wallets.tokens.done.whitelist'
+          : choice === 'SPAM' ? 'crypto.wallets.tokens.done.spam' : choice === 'HIDDEN' ? 'crypto.wallets.tokens.done.hidden'
+            : 'crypto.wallets.tokens.done.reset', {symbol: k.symbol}));
+        this.load();
+        // a token counted now is read and priced by the server in the background
         this.timer = setTimeout(() => {
           this.timer = null;
           this.load();

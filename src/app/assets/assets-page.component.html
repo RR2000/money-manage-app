@@ -150,7 +150,8 @@
             <ul class="items taxes">
               @for (l of taxes(); track taxKey(l)) {
                 <li [class.paid]="l.state === 'PAID'">
-                  <span class="name">{{ taxName(l) }}</span>
+                  <span class="name">{{ taxName(l) }}@if (taxProvisional(l)) {
+                    <span class="sr-only">, </span><span class="tag">{{ 'taxes.provisional' | t }}</span>}</span>
                   <span class="amount">{{ i18n.signedMoney(l.state === 'PAID' ? 0 : -l.amount, 'EUR', 2) }}
                     <span class="sub">{{ (l.state === 'PAID' ? 'taxes.amount.paid' : 'taxes.amount.open') | t: {amount: i18n.money(l.amount, 'EUR', 2)} }}</span></span>
                   <span class="meta">{{ taxMeta(l) }}</span>
