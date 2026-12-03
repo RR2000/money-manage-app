@@ -209,9 +209,22 @@
   @if (excludedText()) {
     <p class="note"><app-icon name="info"/><span>{{ excludedText() }}</span></p>
   }
+  @if (withoutPropertyText()) {
+    <p class="without">{{ withoutPropertyText() }}</p>
+  }
   @if (chartState() === 'ready') {
-    <app-chart [labels]="chart().labels" [series]="chart().series" [height]="height" [legend]="chart().series.length > 1"
-               [currency]="netWorth()!.currency" [ariaLabel]="chart().aria"/>
+    @if (hasProperty()) {
+      <label class="toggle">
+        <input type="checkbox" [checked]="showProperty()" (change)="setShowProperty($any($event.target).checked)">
+        {{ 'home.chart.showProperty' | t }}
+      </label>
+    }
+    <app-chart [labels]="chart().labels" [series]="chart().series" [layers]="chart().layers" [height]="height"
+               [currency]="netWorth()!.currency" [ariaLabel]="chart().aria" [monthTicks]="true"
+               [shareNote]="'home.chart.shares' | t" [stackTotal]="'home.chart.owned' | t"/>
+    @if (chart().debts) {
+      <p class="note"><app-icon name="info"/><span>{{ 'home.chart.how' | t }}</span></p>
+    }
   } @else {
     <app-load-state [state]="chartState()" shape="chart" (retry)="loadNetWorth(true)"/>
   }

@@ -5,7 +5,7 @@ import {
 import {DOCUMENT, NgTemplateOutlet} from '@angular/common';
 import {RouterLink} from '@angular/router';
 import {Subscription} from 'rxjs';
-import {HomeService, LatestMovement, NetWorth, STALE_PRICE_DAYS, daysSince} from './home.service';
+import {HomeService, LatestMovement, NetWorth, NetWorthPoint, STALE_PRICE_DAYS, daysSince} from './home.service';
 import {CONSENT_WARN_DAYS, isoDay} from '../accounts/account-page.component';
 import {consentDaysLeft} from '../accounts/accounts.service';
 import {BankingService, BankLink} from '../banks/banking.service';
@@ -17,7 +17,7 @@ import {PageHeaderComponent} from '../ui/page-header.component';
 import {LoadState, LoadStateComponent} from '../ui/load-state.component';
 import {FigureComponent} from '../ui/figure.component';
 import {AmountComponent} from '../ui/amount.component';
-import {ChartComponent, ChartSeries} from '../ui/chart.component';
+import {ChartComponent, ChartLayer, ChartSeries} from '../ui/chart.component';
 import {IconComponent, IconName} from '../ui/icon.component';
 import {SourceTagComponent} from '../ui/source-tag.component';
 import {CostsService, FixedCosts, monthOnly} from '../costs/costs.service';
@@ -36,6 +36,26 @@ const RANGES: { range: Range; label: MessageKey; months: number | null }[] = [
 ];
 /** how many years back the custom period can start */
 const CUSTOM_YEARS = 30;
+/** where this browser remembers whether the chart shows the real estate */
+const PROPERTY_KEY = 'money.netWorth.property';
+
+/** a yes/no remembered on this browser; the default when the storage is not there (private window, blocked) */
+function readFlag(key: string, fallback: boolean): boolean {
+  try {
+    const value = localStorage.getItem(key);
+    return value === null ? fallback : value === '1';
+  } catch {
+    return fallback;
+  }
+}
+
+function writeFlag(key: string, value: boolean): void {
+  try {
+    localStorage.setItem(key, value ? '1' : '0');
+  } catch {
+    // not remembered: the choice holds until the page is left
+  }
+}
 
 /** One line of "To do": icon and words (never a colour alone), and the way to deal with it. */
 export interface TodoItem {
@@ -86,6 +106,8 @@ export class HomeComponent implements OnInit, OnDestroy {
   readonly expanded = signal(false);
   /** the height of the large chart, from the height of the window */
   readonly expandedHeight = signal(400);
+  /** the real estate in the chart (it is large and slow: without it the other parts show); remembered on this browser */
+  readonly showProperty = signal(readFlag(PROPERTY_KEY, true));
   private expandButton = viewChild<ElementRef<HTMLButtonElement>>('expandButton');
   private dialog = viewChild<ElementRef<HTMLElement>>('dialog');
   /** where the pointer went down: the backdrop closes only on a click that starts and ends on it */
@@ -178,26 +200,46 @@ export class HomeComponent implements OnInit, OnDestroy {
     return years === 1 ? this.i18n.t('home.period.year') : this.i18n.t('home.period.years', {count: years});
   });
 
+  /** some real estate (or another asset that is not a credit) in the period: the chart can leave it out */
+  readonly hasProperty = computed(() => this.points().some(p => Math.abs(propertyOf(p)) >= 0.5));
+
+  /**
+   * The chart: the parts of the net worth stacked (what is owned above zero, the debts below), the net worth (the top
+   * of the stack less the debts) and the same in euro of today as the two lines over it. Without the real estate both
+   * lines leave it out too, so they stay on the stack.
+   */
   readonly chart = computed(() => {
     const n = this.netWorth();
     const points = this.points();
-    const series: ChartSeries[] = [{name: this.i18n.t('home.netWorth'), values: points.map(p => p.total), area: true,
-      width: 2.5}];
-    // the same in euro of today (real inflation), dashed, when the server gives it and it differs somewhere
+    const withProperty = this.showProperty() || !this.hasProperty();
+    const layers: ChartLayer[] = netWorthLayers(points, withProperty).map(l => ({...l, name: this.i18n.t(l.key),
+      detail: l.detail ? {name: this.i18n.t(l.detail.key), values: l.detail.values} : undefined}));
+    const net = points.map(p => withProperty ? p.total : round(p.total - propertyOf(p)));
+    // the net worth: the line that matters, the big figure; the euro of today quieter, dashed, when the server gives
+    // it and it differs somewhere
+    const series: ChartSeries[] = [{name: this.i18n.t(withProperty ? 'home.chart.net' : 'home.chart.net.noProperty'),
+      values: net, ink: 'text', width: 2, dash: 0}];
     if (points.some(p => p.realTotal !== undefined && Math.abs(p.realTotal - p.total) >= 1)) {
-      series.push({name: this.i18n.t('home.netWorth.real'), values: points.map(p => p.realTotal ?? p.total), dash: 1,
-        color: 1, width: 1.5});
-    }
-    // the real estate apart, when there is some: its value moves with its estimate over time
-    if (points.some(p => p.realEstate)) {
-      series.push({name: this.i18n.t('home.chart.realEstate'), values: points.map(p => p.realEstate), color: 2, dash: 2,
-        width: 1.5});
+      series.push({name: this.i18n.t('home.chart.real'), ink: 'muted', width: 2, dash: 1,
+        values: points.map((p, k) => round(net[k] * realFactor(p)))});
     }
     const first = points[0];
     const last = points.at(-1);
     const aria = first && last ? this.i18n.t('home.chart', {from: this.i18n.date(first.date), to: this.i18n.date(last.date),
-      start: this.i18n.money(first.total, n!.currency, 0), end: this.i18n.money(last.total, n!.currency, 0)}) : '';
-    return {labels: points.map(p => p.date), series, aria};
+      start: this.i18n.money(first.total, n!.currency, 0), end: this.i18n.money(last.total, n!.currency, 0),
+      parts: layers.filter(l => !l.below).reverse().map(l => l.name).join(', ')}) : '';
+    return {labels: points.map(p => p.date), series, layers, aria,
+      debts: layers.some(l => l.below)};
+  });
+
+  /** the property left out of the chart: the net worth without it, under the figure (which stays the whole one) */
+  readonly withoutPropertyText = computed(() => {
+    const n = this.netWorth();
+    if (!n || this.showProperty() || !this.hasProperty()) {
+      return '';
+    }
+    return this.i18n.t('home.chart.withoutProperty', {amount: this.i18n.money(n.today.total - propertyOf(n.today),
+      n.currency, 0)});
   });
 
   /** "Net of latent taxes: ~€118,400": only when selling would cost something */
@@ -382,6 +424,12 @@ export class HomeComponent implements OnInit, OnDestroy {
     this.loadInstruments();
     this.loadCosts();
     this.loadPlan();
+  }
+
+  /** the real estate in the chart or not */
+  setShowProperty(show: boolean): void {
+    this.showProperty.set(show);
+    writeFlag(PROPERTY_KEY, show);
   }
 
   setRange(range: Range): void {
@@ -637,6 +685,47 @@ export class HomeComponent implements OnInit, OnDestroy {
 
 function round(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+/** the real estate and the other assets that are not money lent (a car, gold): the "Real estate and assets" layer */
+export function propertyOf(p: NetWorthPoint): number {
+  return p.realEstate + p.otherAssets - (p.credits ?? 0);
+}
+
+/** what turns an amount of that day into euro of today; from the totals on a server without the factor */
+export function realFactor(p: NetWorthPoint): number {
+  if (p.realFactor !== undefined) {
+    return p.realFactor;
+  }
+  return p.realTotal !== undefined && Math.abs(p.total) >= 1 ? p.realTotal / p.total : 1;
+}
+
+/** a layer of the net worth chart, with the keys of its name and of the name of its detail */
+export interface NetWorthLayer extends Omit<ChartLayer, 'name' | 'detail'> {
+  key: MessageKey;
+  detail?: { key: MessageKey; values: number[] };
+}
+
+/**
+ * The parts of the net worth as the layers of the chart, from the bottom: the slow ones (pension funds, money lent),
+ * the cash (with the rebuilt savings said apart), investments, crypto (the one that jumps, high so it does not shake
+ * the others), and the real estate on top (large and slow: it can be left out without moving the rest); the debts
+ * below zero. Each part keeps its colour; a part that is 0 on every day is left out.
+ */
+export function netWorthLayers(points: NetWorthPoint[], withProperty: boolean): NetWorthLayer[] {
+  const values = (value: (p: NetWorthPoint) => number) => points.map(p => round(value(p)));
+  const savings = values(p => p.savings ?? 0);
+  const parts: NetWorthLayer[] = [
+    {key: 'home.pension', color: '--layer-1', values: values(p => p.pension ?? 0)},
+    {key: 'home.layer.credits', color: '--layer-2', values: values(p => p.credits ?? 0)},
+    {key: 'home.cash', color: '--layer-3', values: values(p => p.cash),
+      ...(savings.some(v => Math.abs(v) >= 0.5) ? {detail: {key: 'home.layer.savings' as MessageKey, values: savings}} : {})},
+    {key: 'nav.investments', color: '--layer-4', values: values(p => p.investments)},
+    {key: 'nav.crypto', color: '--layer-5', values: values(p => p.crypto ?? 0)},
+    ...(withProperty ? [{key: 'home.assets' as MessageKey, color: '--layer-6', values: values(propertyOf)}] : []),
+    {key: 'home.debts', color: '--layer-debt', values: values(p => p.debts), below: true}
+  ];
+  return parts.filter(l => l.values.some(v => Math.abs(v) >= 0.5));
 }
 
 /** the month 'YYYY-MM' that is `offset` months from this one */

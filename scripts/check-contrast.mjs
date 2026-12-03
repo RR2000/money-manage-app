@@ -46,7 +46,9 @@ const pairs = [
   ['bad', 'surface', TEXT], ['bad', 'bad-bg', TEXT],
   ['fg', 'accent-soft', TEXT], ['fg', 'warn-bg', TEXT], ['fg', 'good-bg', TEXT], ['fg', 'bad-bg', TEXT],
   ['line-strong', 'surface', UI], ['line-strong', 'bg', UI],
-  ['s1', 'surface', UI], ['s2', 'surface', UI], ['s3', 'surface', UI], ['s4', 'surface', UI], ['s5', 'surface', UI]
+  ['s1', 'surface', UI], ['s2', 'surface', UI], ['s3', 'surface', UI], ['s4', 'surface', UI], ['s5', 'surface', UI],
+  // the layers of a stacked area; the lines drawn over them are in --fg on a ring of --surface (fg on surface above)
+  ...['1', '2', '3', '4', '5', '6', 'debt'].map(i => [`layer-${i}`, 'surface', UI])
 ];
 
 let failed = 0;

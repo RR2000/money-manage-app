@@ -27,6 +27,21 @@
   --s3: #00806a;
   --s4: #7a4fb8;
   --s5: #8a6d00;
+  /*
+   * layers of a stacked area (the parts of the net worth), from the bottom: 3:1 on the surface, every pair of neighbours
+   * apart also for protanopia and deuteranopia (dataviz validate_palette: CVD ΔE >= 8, normal ΔE >= 15, both themes),
+   * also the neighbours once a layer between them is 0, except 2 and 4 (only without any account);
+   * the readout under the chart and the table name every layer, never the colour alone
+   */
+  --layer-1: #c2477d;
+  --layer-2: #3d7f1e;
+  --layer-3: #2b6fc2;
+  --layer-4: #00876d;
+  --layer-5: #9a7400;
+  /* the real estate: a quieter step, it is the largest block */
+  --layer-6: #8470dc;
+  /* below zero (debts): a grey, the place under zero says what it is */
+  --layer-debt: #69737f;
   --band: rgba(31, 111, 197, .14);
   --grid: #e4e9ee;
   --shadow: 0 1px 2px rgba(16, 24, 32, .08), 0 4px 14px rgba(16, 24, 32, .06);
@@ -58,6 +73,13 @@
   --s3: #19b996;
   --s4: #b192ec;
   --s5: #d6b443;
+  --layer-1: #e24d8b;
+  --layer-2: #0aac23;
+  --layer-3: #338ced;
+  --layer-4: #00a888;
+  --layer-5: #d28e05;
+  --layer-6: #7466c4;
+  --layer-debt: #8592a0;
   --band: rgba(75, 155, 240, .2);
   --grid: #24313d;
   --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 14px rgba(0, 0, 0, .3);
