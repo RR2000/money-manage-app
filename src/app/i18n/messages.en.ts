@@ -126,6 +126,8 @@ export const en = {
   'crypto.income': 'Rewards (staking, Earn, Learn & Earn, airdrops)',
   'crypto.history': 'Crypto value over time',
   'crypto.holdings': 'Holdings',
+  'crypto.zero': 'Tokens worth 0 today ({count}) · cost {cost}',
+  'crypto.zero.how': 'Still held, but without a price or a market today: they count 0 in the totals; their cost stays in the cost.',
   'crypto.units': '{units} units',
   'crypto.price': '{price} each',
   'crypto.costOf': 'cost {cost}',

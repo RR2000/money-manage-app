@@ -128,6 +128,8 @@ export const it: Record<MessageKey, string> = {
   'crypto.income': 'Ricompense (staking, Earn, Learn & Earn, airdrop)',
   'crypto.history': 'Valore delle crypto nel tempo',
   'crypto.holdings': 'Posizioni',
+  'crypto.zero': 'Token a valore 0 oggi ({count}) · costo {cost}',
+  'crypto.zero.how': 'Ancora tenuti, ma oggi senza prezzo o senza mercato: nei totali contano 0; il loro costo resta nel costo.',
   'crypto.units': '{units} unita\'',
   'crypto.price': '{price} l\'una',
   'crypto.costOf': 'costo {cost}',
