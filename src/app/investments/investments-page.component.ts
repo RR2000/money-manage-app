@@ -11,6 +11,7 @@ import {ChartComponent, ChartSeries} from '../ui/chart.component';
 import {IconComponent} from '../ui/icon.component';
 import {InstrumentsComponent} from '../instruments/instruments.component';
 import {AllocationComponent} from './allocation.component';
+import {DegiroReviewComponent} from './degiro-review.component';
 import {InvestmentsService, Portfolio, Position} from './investments.service';
 
 const REFRESH_MS = 5 * 60 * 1000;
@@ -39,7 +40,7 @@ interface Tile {
 @Component({
   selector: 'app-investments-page',
   imports: [RouterLink, TPipe, PageHeaderComponent, LoadStateComponent, FigureComponent, ChartComponent,
-    IconComponent, InstrumentsComponent, AllocationComponent],
+    IconComponent, InstrumentsComponent, AllocationComponent, DegiroReviewComponent],
   templateUrl: './investments-page.component.html',
   styleUrl: './investments-page.component.css'
 })

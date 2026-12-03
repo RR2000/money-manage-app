@@ -146,6 +146,10 @@
     <section class="card" [attr.aria-label]="'inv.allocation' | t">
       <app-allocation [portfolio]="d" (changed)="targetsChanged()"/>
     </section>
+
+    <section class="card" aria-labelledby="degiro-review">
+      <app-degiro-review (changed)="pricesChanged()"/>
+    </section>
   } @else {
     <section class="card">
       <app-load-state [state]="state()" shape="chart" [emptyText]="'inv.empty' | t" (retry)="load()">
