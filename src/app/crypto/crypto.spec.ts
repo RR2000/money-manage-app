@@ -76,6 +76,30 @@ describe('Crypto page', () => {
     expect(text(zero)).toContain('MEME · BSC main');
   });
 
+  it('money put into contracts: closed with its gain, open with its cost', () => {
+    const fixture = TestBed.createComponent(CryptoPageComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/crypto/wallets').flush(NO_WALLETS);
+    http.expectOne('/api/crypto/wallets/performance').flush(NO_GAINS);
+    const o = overview();
+    o.defi = [
+      {contract: '0x00000000000000000000000000000000000000f2', kind: 'CONTRACT', name: null, symbol: null,
+        first: '2021-11-10', last: '2021-11-17', cost: 4050, returned: 4060.8, realised: 10.8, state: 'CLOSED',
+        assetsIn: ['USDT'], assetsOut: ['USDT'], sends: 1, returns: 1},
+      {contract: '0x00000000000000000000000000000000000000f1', kind: 'CONTRACT', name: 'Pool di prova', symbol: null,
+        first: '2021-11-10', last: '2021-11-10', cost: 250, returned: 0, realised: null, state: 'OPEN',
+        assetsIn: [], assetsOut: ['BNB'], sends: 1, returns: 0}];
+    http.expectOne('/api/crypto').flush(o);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const rows = el.querySelectorAll('section[aria-labelledby=crypto-defi] li');
+    expect(rows.length).toBe(2);
+    expect(text(rows[0].querySelector('.name'))).toBe('0x0000…00f2 · closed');
+    expect(text(rows[0].querySelector('.amount')).replace(/\u2060/g, '')).toBe('+€10.80');
+    expect(text(rows[1].querySelector('.name'))).toBe('Pool di prova · open');
+    expect(text(rows[1].querySelector('.meta'))).toContain('put in €250.00 (BNB)');
+  });
+
   it('nothing yet: the sentence and the import box; a check, then only the new rows added', () => {
     const fixture = TestBed.createComponent(CryptoPageComponent);
     fixture.detectChanges();
