@@ -35,6 +35,12 @@ export interface MergeResult {
   freshRows: MergeRow[];
   ambiguousRows: MergeRow[];
   added: number;
+  /** a savings statement into an estimated savings account: the statement replaces the estimate from this day */
+  estimateFrom?: string | null;
+  /** after the merge: the days of the statement checked against the account's balance, and the ones that differ */
+  balanceDays?: number;
+  balanceMismatches?: number;
+  firstMismatch?: { day: string; statement: number; account: number } | null;
 }
 
 const NEW_ACCOUNT = '\u0000new';
@@ -94,6 +100,18 @@ const MERGE_TIMEOUT_MS = 120 * 1000;
               in: i18n.money(r.freshIn, 'EUR'), out: i18n.money(r.freshOut, 'EUR')} }}</p>
           }
           @if (skippedText(r); as s) {<p class="small">{{ 'merge.skipped' | t: {list: s} }}</p>}
+          @if (r.estimateFrom) {
+            <p class="small">{{ (r.dryRun ? 'merge.estimate.will' : 'merge.estimate.done') | t: {account: r.account, from: i18n.date(r.estimateFrom)} }}</p>
+          }
+          @if (!r.dryRun && r.balanceDays) {
+            @if (r.balanceMismatches) {
+              <p class="alert" role="alert"><app-icon name="warn"/><span>{{ 'merge.balance.bad' | t: {days: r.balanceDays,
+                bad: r.balanceMismatches, day: i18n.date(r.firstMismatch!.day), statement: i18n.money(r.firstMismatch!.statement, 'EUR'),
+                account: i18n.money(r.firstMismatch!.account, 'EUR')} }}</span></p>
+            } @else {
+              <p class="good"><app-icon name="ok"/><span>{{ 'merge.balance.ok' | t: {days: r.balanceDays} }}</span></p>
+            }
+          }
           @if (r.ambiguousRows.length) {
             <details>
               <summary>{{ 'merge.ambiguousList' | t: {count: r.ambiguous} }}</summary>
@@ -104,7 +122,7 @@ const MERGE_TIMEOUT_MS = 120 * 1000;
               </ul>
             </details>
           }
-          @if (r.dryRun && r.fresh) {
+          @if (r.dryRun && (r.fresh || r.estimateFrom)) {
             <button type="button" class="btn primary" (click)="write()" [disabled]="busy()">
               {{ (busy() ? 'common.wait' : 'merge.add') | t: {count: r.fresh} }}</button>
           }
@@ -123,6 +141,7 @@ const MERGE_TIMEOUT_MS = 120 * 1000;
     .status { display: flex; gap: 6px; align-items: center; margin: 8px 0 0; color: var(--good); font-weight: 600; }
     .status:empty { display: none; }
     .result { display: grid; gap: 8px; margin-top: 12px; }
+    .good { display: flex; gap: 6px; align-items: center; margin: 0; color: var(--good); font-weight: 600; }
     .counts { margin: 0; font-weight: 600; }
     .rows { list-style: none; margin: 6px 0 0; padding: 0; font-size: .85rem; }
     .rows li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 4px 0;
