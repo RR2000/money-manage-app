@@ -75,6 +75,23 @@ import {CRYPTO_SOURCES, CryptoImportResult, CryptoOverview, CryptoService} from 
             <p class="small">{{ 'crypto.prices.none' | t }}</p>
           }
         </section>
+        @if (d.defi?.length) {
+          <section class="card" aria-labelledby="crypto-defi">
+            <h2 id="crypto-defi">{{ 'crypto.defi.title' | t }}</h2>
+            <p class="small">{{ 'crypto.defi.how' | t }}</p>
+            <ul class="items">
+              @for (p of d.defi; track p.contract) {
+                <li>
+                  <span class="name">{{ p.name || p.symbol || short(p.contract) }}
+                    <span class="sub">· {{ (p.state === 'CLOSED' ? 'crypto.defi.closed' : 'crypto.defi.open') | t }}</span></span>
+                  <span class="amount">{{ p.realised === null ? money(p.cost) : signed(p.realised) }}</span>
+                  <span class="meta">{{ 'crypto.defi.meta' | t: {from: i18n.date(p.first), to: i18n.date(p.last),
+                    cost: money(p.cost), back: money(p.returned), assets: p.assetsOut.join(', ') || '-'} }}</span>
+                </li>
+              }
+            </ul>
+          </section>
+        }
       } @else {
         <section class="card"><app-load-state [state]="state()" [emptyText]="'crypto.empty' | t" (retry)="load()"/></section>
       }
@@ -173,6 +190,11 @@ export class CryptoPageComponent implements OnInit {
       },
       error: () => this.state.set('error')
     });
+  }
+
+  /** a contract address shortened: 0x1234…abcd */
+  short(address: string): string {
+    return address.length > 12 ? `${address.substring(0, 6)}…${address.substring(address.length - 4)}` : address;
   }
 
   money(v: number): string {

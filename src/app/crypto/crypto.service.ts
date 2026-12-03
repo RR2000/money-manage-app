@@ -24,6 +24,26 @@ export interface CryptoOverview {
   history: { date: string; value: number }[];
   sources: string[];
   prices: { source: string; fetchedAt: string | null; lastError: string | null };
+  /** money put into contracts of the wallets (staking, farms, pools, sales) and what came back */
+  defi?: DefiPosition[];
+}
+
+/** a DeFi position: the contract, what it says of itself, cost in, value back, the gain once closed */
+export interface DefiPosition {
+  contract: string;
+  kind: string | null;
+  name: string | null;
+  symbol: string | null;
+  first: string;
+  last: string;
+  cost: number;
+  returned: number;
+  realised: number | null;
+  state: 'OPEN' | 'CLOSED';
+  assetsIn: string[];
+  assetsOut: string[];
+  sends: number;
+  returns: number;
 }
 
 /** POST /api/crypto/import */
