@@ -2,7 +2,7 @@ import {TestBed} from '@angular/core/testing';
 import {provideHttpClient} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {CryptoWalletsComponent, FIRST_READING_MS} from './crypto-wallets.component';
-import {CryptoWallet, CryptoWallets} from './crypto.service';
+import {CryptoWallet, CryptoWallets, WalletToken} from './crypto.service';
 
 // made-up addresses and numbers only
 const ADDRESS = '0x0000000000000000000000000000000000000001';
@@ -127,6 +127,57 @@ describe('Crypto wallets box', () => {
     fixture.detectChanges();
     expect(text(el.querySelector('[role=status]'))).toBe('Cold deleted.');
     expect(text(el)).toContain('No wallet yet.');
+  });
+
+  it('the tokens of the history: the counted ones with their flags, the others in a closed list with their actions', () => {
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+    const base: WalletToken = {chain: 'BSC', contract: '0x00000000000000000000000000000000000000c1', symbol: 'MEME',
+      name: 'Meme Token', verdict: 'ILLIQUID', reason: 'LOW_LIQUIDITY', choice: 'WHITELIST', counted: true, illiquid: true,
+      asset: 'MEME', priceId: 'meme', liquidityUsd: 1000, volumeUsd: 2};
+    const spam: WalletToken = {...base, contract: '0x00000000000000000000000000000000000000c2', symbol: 'CLAIMX',
+      name: 'visit x.com to claim', verdict: 'SPAM', reason: 'LINK_IN_NAME', choice: null, counted: false, illiquid: false,
+      asset: null, priceId: null};
+    const unpriced: WalletToken = {...spam, contract: '0x00000000000000000000000000000000000000c3', symbol: 'ZZT',
+      name: 'Zz', verdict: 'UNPRICED', reason: 'NO_PRICE'};
+    const hidden: WalletToken = {...spam, contract: '0x00000000000000000000000000000000000000c4', symbol: 'HID',
+      name: null, choice: 'HIDDEN'};
+    const fixture = open(wallets({historyConfigured: true, tokens: [base, spam, unpriced, hidden],
+      wallets: [wallet({historyNextBlock: 137000000, historyScannedAt: '2026-12-03T00:30:00Z', historyError: null,
+        historyTransfers: 1153})]}));
+    const el: HTMLElement = fixture.nativeElement;
+    expect(text(el)).toContain('history: 1153 transfers');
+    expect(text(el)).not.toContain('it needs an indexer key');
+    const counted = el.querySelectorAll('ul.tokens')[0];
+    expect(text(counted)).toContain('MEME · Meme Token');
+    expect(text(counted)).toContain('illiquid');
+    expect(text(counted)).toContain('your choice');
+    const others = el.querySelector('details.others') as HTMLDetailsElement;
+    expect(others.open).toBe(false);
+    expect(text(others.querySelector('summary'))).toBe('Not valued / spam (2)');
+    expect(text(others)).toContain('spam: a link in its name');
+    expect(text(others)).toContain('no price');
+    // the token's own text is shown as text, never as a link
+    expect(others.querySelector('a')).toBeNull();
+    expect(text(others)).toContain('1 hidden.');
+    expect(text(others)).not.toContain('HID');
+    button(others, 'Show them').click();
+    fixture.detectChanges();
+    expect(text(others)).toContain('hidden (your choice)');
+
+    // whitelisting the unpriced one
+    const row = Array.from(others.querySelectorAll('li')).find(li => text(li).startsWith('ZZT')) as HTMLElement;
+    button(row, 'Count it').click();
+    const put = http.expectOne(`/api/crypto/wallets/tokens/${unpriced.contract}`);
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({choice: 'WHITELIST'});
+    put.flush({...unpriced, choice: 'WHITELIST', counted: true, illiquid: true, asset: 'ZZT'});
+    http.expectOne('/api/crypto/wallets').flush(wallets({historyConfigured: true, tokens: [base, spam,
+      {...unpriced, choice: 'WHITELIST', counted: true, illiquid: true, asset: 'ZZT'}, hidden]}));
+    fixture.detectChanges();
+    expect(text(el.querySelector('[role=status]'))).toBe('ZZT counted: the server reads and prices it now.');
+    vi.advanceTimersByTime(FIRST_READING_MS);
+    http.expectOne('/api/crypto/wallets').flush(wallets({historyConfigured: true}));
+    fixture.detectChanges();
   });
 
   it('a wallet there already, and a server that does not read wallets', () => {
