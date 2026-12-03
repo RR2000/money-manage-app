@@ -17,6 +17,8 @@ function overview(extra: Partial<CryptoOverview> = {}): CryptoOverview {
 }
 
 // the wallets box below the holdings (crypto-wallets.spec.ts): none here
+const NO_GAINS = {flows: {inEur: 0, outEur: 0, inBnb: 0, outBnb: 0, deposits: 0, withdrawals: 0}, realisedEur: 0,
+  realisedBnb: 0, heldValueEur: 0, tokens: []};
 const NO_WALLETS: CryptoWallets = {enabled: true, historyConfigured: false, chains: ['BSC'], assets: ['BNB'], wallets: []};
 
 function result(extra: Partial<CryptoImportResult> = {}): CryptoImportResult {
@@ -41,6 +43,7 @@ describe('Crypto page', () => {
     const fixture = TestBed.createComponent(CryptoPageComponent);
     fixture.detectChanges();
     http.expectOne('/api/crypto/wallets').flush(NO_WALLETS);
+    http.expectOne('/api/crypto/wallets/performance').flush(NO_GAINS);
     http.expectOne('/api/crypto').flush(overview());
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
@@ -57,6 +60,7 @@ describe('Crypto page', () => {
     const fixture = TestBed.createComponent(CryptoPageComponent);
     fixture.detectChanges();
     http.expectOne('/api/crypto/wallets').flush(NO_WALLETS);
+    http.expectOne('/api/crypto/wallets/performance').flush(NO_GAINS);
     http.expectOne('/api/crypto').flush(overview({holdings: [], history: [], sources: [],
       totals: {value: 0, cost: 0, unrealised: 0, realised: 0, income: 0}}));
     fixture.detectChanges();
@@ -88,6 +92,7 @@ describe('Crypto page', () => {
     const fixture = TestBed.createComponent(CryptoPageComponent);
     fixture.detectChanges();
     http.expectOne('/api/crypto/wallets').flush(NO_WALLETS);
+    http.expectOne('/api/crypto/wallets/performance').flush(NO_GAINS);
     http.expectOne('/api/crypto').flush(overview());
     const page = fixture.componentInstance;
     page.picked({0: new File(['x'], 'statement.csv'), length: 1, item: () => null} as unknown as FileList);
