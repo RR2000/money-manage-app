@@ -39,7 +39,7 @@ import {CRYPTO_SOURCES, CryptoImportResult, CryptoOverview, CryptoService} from 
           <h2 id="crypto-holdings">{{ 'crypto.holdings' | t }}</h2>
           @if (d.holdings.length) {
             <ul class="items">
-              @for (h of d.holdings; track h.source + h.asset) {
+              @for (h of valued(); track h.source + h.asset) {
                 <li>
                   <span class="name">{{ h.asset }} <span class="sub">· {{ h.source }}</span></span>
                   <span class="amount">{{ h.value === null ? '–' : money(h.value) }}</span>
@@ -50,6 +50,22 @@ import {CRYPTO_SOURCES, CryptoImportResult, CryptoOverview, CryptoService} from 
                 </li>
               }
             </ul>
+            @if (worthless().length) {
+              <details class="zero">
+                <summary>{{ 'crypto.zero' | t: {count: worthless().length, cost: money(worthlessCost())} }}</summary>
+                <p class="small">{{ 'crypto.zero.how' | t }}</p>
+                <ul class="items">
+                  @for (h of worthless(); track h.source + h.asset) {
+                    <li>
+                      <span class="name">{{ h.asset }} <span class="sub">· {{ h.source }}</span></span>
+                      <span class="amount">{{ money(0) }}</span>
+                      <span class="meta">{{ 'crypto.units' | t: {units: i18n.number(h.units, 0, 8)} }}
+                        · {{ 'crypto.costOf' | t: {cost: money(h.cost)} }}</span>
+                    </li>
+                  }
+                </ul>
+              </details>
+            }
           } @else {
             <p class="small">{{ 'crypto.none' | t }}</p>
           }
@@ -106,6 +122,8 @@ import {CRYPTO_SOURCES, CryptoImportResult, CryptoOverview, CryptoService} from 
     .amount { font-weight: 700; text-align: right; }
     .meta { grid-column: 1 / -1; font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
     .small { margin: 8px 0 0; font-size: .85rem; color: var(--muted); }
+    .zero { margin-top: 12px; }
+    .zero summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
     .form { display: grid; gap: 6px; margin-top: 10px; max-width: 32rem; }
     label { font-size: .84rem; font-weight: 600; }
     select { min-height: 44px; padding: 8px 10px; font-size: 1rem; border-radius: 8px; }
@@ -128,6 +146,12 @@ export class CryptoPageComponent implements OnInit {
   readonly result = signal<CryptoImportResult | null>(null);
   file: File | null = null;
   source: string = CRYPTO_SOURCES[0];
+
+  /** the holdings with a value today (or no price at all: not known) */
+  readonly valued = computed(() => (this.data()?.holdings ?? []).filter(h => h.value !== 0));
+  /** still held but worth 0 today (a dead token, a token without a market today): in a closed group */
+  readonly worthless = computed(() => (this.data()?.holdings ?? []).filter(h => h.value === 0));
+  readonly worthlessCost = computed(() => this.worthless().reduce((s, h) => s + h.cost, 0));
 
   readonly chart = computed(() => {
     const h = this.data()?.history ?? [];

@@ -56,6 +56,26 @@ describe('Crypto page', () => {
     expect(text(el)).not.toMatch(/NaN|undefined|null/);
   });
 
+  it('tokens still held but worth 0 today in a closed group, with their count and cost', () => {
+    const fixture = TestBed.createComponent(CryptoPageComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/crypto/wallets').flush(NO_WALLETS);
+    http.expectOne('/api/crypto/wallets/performance').flush(NO_GAINS);
+    const o = overview();
+    o.holdings = [...o.holdings,
+      {source: 'BSC main', asset: 'MEME', units: 1000000, price: 0, value: 0, cost: 216.27, unrealised: -216.27},
+      {source: 'BSC main', asset: 'DUD', units: 5, price: 0, value: 0, cost: 0, unrealised: 0}];
+    http.expectOne('/api/crypto').flush(o);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    // the main list: the ones with a value (or no price at all)
+    expect(el.querySelectorAll('section > .items > li').length).toBe(2);
+    const zero = el.querySelector('details.zero') as HTMLDetailsElement;
+    expect(zero.open).toBe(false);
+    expect(text(zero.querySelector('summary'))).toBe('Tokens worth 0 today (2) · cost €216.27');
+    expect(text(zero)).toContain('MEME · BSC main');
+  });
+
   it('nothing yet: the sentence and the import box; a check, then only the new rows added', () => {
     const fixture = TestBed.createComponent(CryptoPageComponent);
     fixture.detectChanges();
