@@ -52,6 +52,35 @@ describe('Merge a Revolut statement', () => {
     expect(text(el.querySelector('[role=status]'))).toBe('2108 movements added to Revolut.');
   });
 
+  it('a savings statement replaces the estimate and checks the balance of every day', () => {
+    const fixture = TestBed.createComponent(RevolutMergeComponent);
+    fixture.componentRef.setInput('accounts', ['Deposito']);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.picked({0: new File(['x'], 'savings.csv'), length: 1, item: () => null} as unknown as FileList);
+    page.check();
+    const savings = {account: 'Deposito', product: 'Instant Access Savings (EUR)',
+      products: {'Instant Access Savings (EUR)': 4}, rows: 4, matched: 2, fresh: 2, ambiguous: 0, skipped: {},
+      ambiguousRows: [], estimateFrom: '2025-07-08'};
+    http.expectOne('/api/imports/revolut/merge').flush(result({...savings}));
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.textContent).toContain('it replaces the estimate of Deposito');
+
+    page.write();
+    http.expectOne('/api/imports/revolut/merge').flush(result({...savings, dryRun: false, added: 2, balanceDays: 3,
+      balanceMismatches: 1, firstMismatch: {day: '2025-07-10', statement: 10500.7, account: 10400.7}}));
+    fixture.detectChanges();
+    expect(el.textContent).toContain('the estimate stopped there');
+    expect(text(el.querySelector('.result [role=alert]'))).toContain('Balance checked on 3 days: 1 differ.');
+
+    page.write();
+    http.expectOne('/api/imports/revolut/merge').flush(result({...savings, dryRun: false, added: 0, balanceDays: 3,
+      balanceMismatches: 0, firstMismatch: null}));
+    fixture.detectChanges();
+    expect(text(el.querySelector('.good'))).toBe('Balance checked against the statement on 3 days: every day the same, to the cent.');
+  });
+
   it('a pocket into a new account; a refusal says why', () => {
     const fixture = TestBed.createComponent(RevolutMergeComponent);
     fixture.componentRef.setInput('accounts', ['Revolut']);
