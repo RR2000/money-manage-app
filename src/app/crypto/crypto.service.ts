@@ -117,6 +117,41 @@ export interface CryptoWalletRequest {
   label: string | null;
 }
 
+/** what the user made on one token of his wallets, from his own swaps */
+export interface TokenGain {
+  contract: string;
+  symbol: string;
+  name: string | null;
+  verdict: string | null;
+  reason: string | null;
+  spam: boolean;
+  countedToday: boolean;
+  firstBuy: string | null;
+  lastSell: string | null;
+  buys: number;
+  sells: number;
+  inBnb: number;
+  inEur: number;
+  outBnb: number;
+  outEur: number;
+  unitsBought: number | null;
+  unitsSold: number | null;
+  unitsWithoutSwap: number | null;
+  held: number | null;
+  realisedEur: number;
+  realisedBnb: number;
+  heldValueEur: number;
+}
+
+/** GET /api/crypto/wallets/performance: money in and out of the wallets, and each token, winners first */
+export interface TokenGains {
+  flows: { inEur: number; outEur: number; inBnb: number; outBnb: number; deposits: number; withdrawals: number };
+  realisedEur: number;
+  realisedBnb: number;
+  heldValueEur: number;
+  tokens: TokenGain[];
+}
+
 /** the exchanges whose files can be read */
 export const CRYPTO_SOURCES = ['REVOLUT', 'BINANCE'] as const;
 
@@ -152,6 +187,11 @@ export class CryptoService {
   chooseToken(contract: string, choice: TokenChoice | null): Observable<WalletToken> {
     return this.http.put<WalletToken>(`/api/crypto/wallets/tokens/${encodeURIComponent(contract)}`, {choice})
       .pipe(timeout(CALL_TIMEOUT_MS));
+  }
+
+  /** what the user made on each token of his wallets */
+  tokenGains(): Observable<TokenGains> {
+    return this.http.get<TokenGains>('/api/crypto/wallets/performance').pipe(timeout(CALL_TIMEOUT_MS));
   }
 
   /** the history of every wallet read again by the server, in the background */

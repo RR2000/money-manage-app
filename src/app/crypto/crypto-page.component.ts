@@ -8,6 +8,7 @@ import {IconComponent} from '../ui/icon.component';
 import {ChartComponent, ChartSeries} from '../ui/chart.component';
 import {apiErrorCode} from '../i18n/api-errors';
 import {CryptoWalletsComponent} from './crypto-wallets.component';
+import {CryptoTokenGainsComponent} from './crypto-token-gains.component';
 import {CRYPTO_SOURCES, CryptoImportResult, CryptoOverview, CryptoService} from './crypto.service';
 
 /**
@@ -17,7 +18,7 @@ import {CRYPTO_SOURCES, CryptoImportResult, CryptoOverview, CryptoService} from 
  */
 @Component({
   selector: 'app-crypto-page',
-  imports: [TPipe, PageHeaderComponent, LoadStateComponent, IconComponent, ChartComponent, CryptoWalletsComponent],
+  imports: [TPipe, PageHeaderComponent, LoadStateComponent, IconComponent, ChartComponent, CryptoWalletsComponent, CryptoTokenGainsComponent],
   template: `
     <div class="page">
       <app-page-header [title]="'crypto.title' | t" [subtitle]="'crypto.subtitle' | t"/>
@@ -63,6 +64,7 @@ import {CRYPTO_SOURCES, CryptoImportResult, CryptoOverview, CryptoService} from 
       }
 
       <app-crypto-wallets (changed)="load()"/>
+      <app-crypto-token-gains/>
 
       <section class="card" aria-labelledby="crypto-import">
         <h2 id="crypto-import">{{ 'crypto.import' | t }}</h2>

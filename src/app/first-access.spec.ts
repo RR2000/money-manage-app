@@ -58,6 +58,8 @@ const EMPTY: Record<string, unknown> = {
     holdings: [], history: [], sources: [], prices: {source: 'CoinGecko', fetchedAt: null, lastError: null}},
   'GET /api/crypto/wallets': {enabled: true, historyConfigured: false, chains: ['BSC'],
     assets: ['BNB', 'USDT', 'USDC', 'BUSD', 'WBNB', 'ETH', 'BTCB', 'CAKE'], wallets: []},
+  'GET /api/crypto/wallets/performance': {flows: {inEur: 0, outEur: 0, inBnb: 0, outBnb: 0, deposits: 0, withdrawals: 0},
+    realisedEur: 0, realisedBnb: 0, heldValueEur: 0, tokens: []},
   'GET /api/assets': {currency: 'EUR', today: TODAY, realEstates: [], otherAssets: [], debts: [],
     totals: [{currency: 'EUR', realEstate: 0, otherAssets: 0, debts: 0, net: 0}], taxes: []},
   'GET /api/taxes': {today: TODAY, liabilities: [], open: 0, regimes: [], latent: NO_LATENT}
