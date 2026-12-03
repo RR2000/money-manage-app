@@ -15,6 +15,21 @@ import {LoadState, LoadStateComponent} from '../ui/load-state.component';
 import {IconComponent} from '../ui/icon.component';
 import {SampleDataComponent} from '../ui/sample-data.component';
 import {CALL_TIMEOUT_MS} from '../accounts/accounts.service';
+import {BrokerRow} from '../investments/degiro-review.component';
+
+/** a Degiro transactions export checked before the upload */
+export interface BrokerCheck {
+  rows: number;
+  matched: number;
+  fresh: number;
+  freshRows: BrokerRow[];
+  lookalikes: {fresh: BrokerRow; there: BrokerRow}[];
+  conversions: {out: BrokerRow; in: BrokerRow}[];
+  fileFrom: string | null;
+  fileTo: string | null;
+  thereFrom: string | null;
+  thereTo: string | null;
+}
 
 /** the banks whose export files the server reads, with the kind of file */
 export const BANKS: readonly { value: string; label: string; key?: MessageKey }[] = [
@@ -101,15 +116,41 @@ interface BalanceRow {
       <section class="card" aria-labelledby="import-broker">
         <h2 id="import-broker"><span class="step" aria-hidden="true">2</span>{{ 'import.broker.title' | t }}</h2>
         <p class="text">{{ 'import.broker.text' | t }}</p>
-        <form class="form" (ngSubmit)="uploadBroker()">
+        <form class="form" (ngSubmit)="checkBroker()">
           <div class="field full">
             <label for="import-broker-file">{{ 'import.brokerFile' | t }}</label>
-            <input id="import-broker-file" type="file" accept=".csv" (change)="brokerFile = fileOf($event)"
+            <input id="import-broker-file" type="file" accept=".csv" (change)="brokerFile = fileOf($event); brokerCheck.set(null)"
                    [disabled]="brokerBusy()">
           </div>
+          @if (brokerCheck(); as c) {
+            <div class="full check">
+              <p class="line">{{ 'import.brokerCheck.counts' | t: {rows: c.rows, matched: c.matched, fresh: c.fresh} }}</p>
+              @if (c.fileFrom && c.thereFrom) {
+                <p class="small">{{ 'import.brokerCheck.days' | t: {fileFrom: i18n.date(c.fileFrom), fileTo: i18n.date(c.fileTo!),
+                  thereFrom: i18n.date(c.thereFrom), thereTo: i18n.date(c.thereTo!)} }}</p>
+              }
+              @if (c.lookalikes.length) {
+                <p class="line bad" role="alert"><app-icon name="warn"/><span>{{ 'import.brokerCheck.lookalikes' | t: {count: c.lookalikes.length} }}</span></p>
+                <ul class="small">
+                  @for (l of c.lookalikes; track $index) {
+                    <li>{{ i18n.date(l.fresh.datetime.substring(0, 10)) }} · {{ l.fresh.description }} · {{ l.fresh.quantity }}
+                      @ {{ l.fresh.price }} ({{ 'import.brokerCheck.there' | t: {price: l.there.price} }})</li>
+                  }
+                </ul>
+              }
+              @if (c.conversions.length) {
+                <p class="small">{{ 'import.brokerCheck.conversions' | t: {count: c.conversions.length} }}</p>
+              }
+            </div>
+          }
           <div class="buttons full">
-            <button type="submit" class="btn primary" [disabled]="!brokerFile || brokerBusy()">
-              <app-icon name="import"/>{{ (brokerBusy() ? 'import.uploading' : 'import.upload') | t }}</button>
+            @if (brokerCheck(); as c) {
+              <button type="button" class="btn primary" (click)="uploadBroker()" [disabled]="!c.fresh || brokerBusy()">
+                <app-icon name="import"/>{{ (brokerBusy() ? 'import.uploading' : 'import.brokerCheck.add') | t: {count: c.fresh} }}</button>
+            } @else {
+              <button type="submit" class="btn primary" [disabled]="!brokerFile || brokerBusy()">
+                {{ (brokerBusy() ? 'common.wait' : 'import.brokerCheck.check') | t }}</button>
+            }
           </div>
           <div class="full" aria-live="polite">
             @if (brokerBusy()) {
@@ -182,6 +223,9 @@ interface BalanceRow {
     .line.small { font-size: .84rem; align-items: flex-start; }
     .line.ok { color: var(--good); font-weight: 600; }
     .line.bad { color: var(--bad); font-weight: 600; }
+    .check { display: grid; gap: 6px; }
+    .check .small { margin: 0; color: var(--muted); font-size: .84rem; overflow-wrap: anywhere; }
+    .check ul.small { padding-left: 18px; }
     .spinner { display: inline-block; flex: none; width: 1em; height: 1em; border: 2px solid currentColor;
       border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
@@ -190,7 +234,7 @@ interface BalanceRow {
 })
 export class ImportPageComponent implements OnInit {
   private http = inject(HttpClient);
-  private i18n = inject(I18nService);
+  readonly i18n = inject(I18nService);
   readonly banks = BANKS;
 
   bankName = 'Revolut';
@@ -201,6 +245,8 @@ export class ImportPageComponent implements OnInit {
   brokerFile: File | null = null;
   readonly brokerBusy = signal(false);
   readonly brokerOutcome = signal<Outcome | null>(null);
+  /** the file checked first: what is there, what is new, what looks like a row there, the conversions */
+  readonly brokerCheck = signal<BrokerCheck | null>(null);
 
   readonly rows = signal<BalanceRow[]>([]);
   /** the accounts there are, for the merge of a Revolut statement */
@@ -258,6 +304,33 @@ export class ImportPageComponent implements OnInit {
       });
   }
 
+  /** the file checked, nothing written: then the upload is offered */
+  checkBroker(): void {
+    const file = this.brokerFile;
+    if (!file) {
+      return;
+    }
+    this.brokerBusy.set(true);
+    this.brokerOutcome.set(null);
+    file.text().then(csv => {
+      this.http.post<BrokerCheck>('/api/brokers/transactions/check', csv, {
+        headers: new HttpHeaders({'Content-Type': 'text/csv'})
+      }).pipe(timeout(UPLOAD_TIMEOUT_MS)).subscribe({
+        next: c => {
+          this.brokerBusy.set(false);
+          this.brokerCheck.set(c);
+        },
+        error: (err: unknown) => {
+          this.brokerBusy.set(false);
+          this.brokerOutcome.set({text: this.errorText(err), error: true});
+        }
+      });
+    }, () => {
+      this.brokerBusy.set(false);
+      this.brokerOutcome.set({text: this.i18n.t('import.unreadable'), error: true});
+    });
+  }
+
   uploadBroker(): void {
     const file = this.brokerFile;
     if (!file) {
@@ -272,6 +345,7 @@ export class ImportPageComponent implements OnInit {
       }).pipe(timeout(UPLOAD_TIMEOUT_MS)).subscribe({
         next: () => {
           this.brokerBusy.set(false);
+          this.brokerCheck.set(null);
           this.brokerOutcome.set({text: this.i18n.t('import.brokerUploaded'), error: false});
         },
         error: (err: unknown) => {

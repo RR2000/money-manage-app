@@ -124,6 +124,29 @@ describe('Import', () => {
     expect(text(el.querySelector('#import-balance-0-out'))).toBe("Il conto non c'e' piu'.");
   });
 
+  it('the broker file is checked first; the new rows are added only after, with a warning on lookalikes', async () => {
+    const {fixture, page, el} = open();
+    accountsCall().flush([]);
+    page.brokerFile = new File(['Data,Ora'], 'Transactions.csv', {type: 'text/csv'});
+    page.checkBroker();
+    await new Promise(r => setTimeout(r));
+    http.expectOne('/api/brokers/transactions/check').flush({rows: 3, matched: 2, fresh: 1, freshRows: [],
+      lookalikes: [{fresh: {id: 0, datetime: '2026-11-03T13:00:00.000+00:00', isin: 'IE0000000011', description: 'ETF FINTO',
+        quantity: 5, price: 80.13, fee: 2, currency: 'EUR', feeCurrency: 'EUR', orderId: 'o-9'},
+        there: {id: 7, datetime: '2026-11-03T09:15:00.000+00:00', isin: 'IE0000000011', description: 'ETF FINTO',
+          quantity: 5, price: 80.12, fee: 2, currency: null, feeCurrency: null, orderId: null}}],
+      conversions: [], fileFrom: '2026-11-03', fileTo: '2026-11-04', thereFrom: '2021-03-01', thereTo: '2026-11-03'});
+    fixture.detectChanges();
+    expect(text(el.querySelector('.check .line'))).toBe('3 rows in the file: 2 already here, 1 new.');
+    expect(text(el.querySelector('.check [role=alert]'))).toContain('1 new rows look like rows already here');
+    page.uploadBroker();
+    await new Promise(r => setTimeout(r));
+    http.expectOne('/api/brokers/transactions/upload').flush('[]');
+    fixture.detectChanges();
+    expect(text(el.querySelector('.line.ok'))).toBe('Upload done.');
+    expect(page.brokerCheck()).toBeNull();
+  });
+
   it('reads amounts written the Italian or the English way', () => {
     expect(parseAmount('1.234,56')).toBe(1234.56);
     expect(parseAmount('1,234.56')).toBe(1234.56);
