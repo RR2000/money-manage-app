@@ -27,8 +27,8 @@ export interface ChartSeries {
   /** only marks on the days with a value, no line (e.g. the days something changed) */
   marks?: boolean;
   /**
-   * a line over the layers of a stacked area, in a text colour: 'text' on a ring of the surface (the line that matters),
-   * 'muted' without it (a second, quieter one)
+   * a line over the layers of a stacked area, in a text colour: 'text' (the line that matters), 'muted' (a second,
+   * quieter one)
    */
   ink?: 'text' | 'muted';
 }
@@ -128,7 +128,7 @@ const TABLE_ROWS = 24;
     @container (min-width: 640px) {
       .frame.with-readout { grid-template-columns: minmax(0, 1fr) minmax(230px, 280px); align-items: start; }
     }
-    .readout { display: grid; gap: 4px; font-size: .82rem; min-width: 0; }
+    .readout { display: grid; gap: 4px; font-size: .82rem; min-width: 0; max-width: 520px; }
     .r-date { color: var(--fg); }
     .r-rows { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto;
       gap: 3px 8px; align-items: center; }
@@ -141,7 +141,7 @@ const TABLE_ROWS = 24;
     .r-rows li.note .n { grid-column: 1 / -1; color: var(--muted); font-size: .76rem; padding-top: 4px;
       border-top: 1px solid var(--line); }
     .r-rows li.sub .n { color: var(--muted); padding-left: 10px; }
-    .r-rows li.sub .v { color: var(--muted); }
+    .r-rows li.sub .v, .r-rows li.zero .v { color: var(--muted); }
     .r-rows li.sum .n, .r-rows li.sum .v { font-weight: 600; }
     .r-rows li.sum .n { grid-column: 2; }
     .r-rows i { justify-self: center; }
@@ -209,16 +209,18 @@ export class ChartComponent implements AfterViewInit, OnDestroy {
     const assets = above.reduce((sum, l) => sum + Math.max(0, l.values[k] ?? 0), 0);
     const share = (v: number) => assets > 0 ? this.i18n.percent(Math.max(0, v) / assets, 0) : '';
     const colors = this.colorsFor(dark);
+    // every layer of the chart on every day, a dash when it is nothing that day: the legend stays whole and still
+    const value = (v: number) => Math.abs(v) < 0.5 ? '–' : this.formatValue(v);
+    const zero = (v: number) => Math.abs(v) < 0.5 ? ' zero' : '';
     const rows: { name: string; value: string; share: string; color: string | null; kind: string }[] = [];
     for (const l of above) {
       const v = l.values[k] ?? 0;
-      if (Math.abs(v) < 0.5) {
-        continue;
-      }
-      rows.push({name: l.name, value: this.formatValue(v), share: share(v), color: token(l.color), kind: 'layer'});
+      rows.push({name: l.name, value: value(v), share: Math.abs(v) < 0.5 ? '' : share(v), color: token(l.color),
+        kind: 'layer' + zero(v)});
       const d = l.detail;
-      if (d && Math.abs(d.values[k] ?? 0) >= 0.5) {
-        rows.push({name: d.name, value: this.formatValue(d.values[k]), share: '', color: null, kind: 'sub'});
+      if (d) {
+        const dv = d.values[k] ?? 0;
+        rows.push({name: d.name, value: value(dv), share: '', color: null, kind: 'sub'});
       }
     }
     if (this.stackTotal()) {
@@ -226,9 +228,7 @@ export class ChartComponent implements AfterViewInit, OnDestroy {
     }
     for (const l of layers.filter(l => l.below)) {
       const v = l.values[k] ?? 0;
-      if (Math.abs(v) >= 0.5) {
-        rows.push({name: l.name, value: this.formatValue(v), share: '', color: token(l.color), kind: 'layer below'});
-      }
+      rows.push({name: l.name, value: value(v), share: '', color: token(l.color), kind: 'layer below' + zero(v)});
     }
     const lines = this.series().filter(s => !s.hidden).map(s => ({name: s.name, value: this.formatValue(s.values[k]),
       kind: (s.dash ?? 0) === 0 ? 'line' : 'dash', color: s.ink === 'muted' ? colors.muted : colors.text}));
@@ -380,11 +380,6 @@ export class ChartComponent implements AfterViewInit, OnDestroy {
       const color = s.ink ? (s.ink === 'muted' ? colors.muted : colors.text)
         : colors.series[(s.color ?? i) % colors.series.length];
       s.values.forEach(v => { if (v !== null) { top = Math.max(top, v); bottom = Math.min(bottom, v); } });
-      if (s.ink === 'text' && layers.length) {
-        // the ring of the surface under the line, so it reads over any layer
-        datasets.push({label: '', data: s.values, borderColor: colors.surface, borderWidth: (s.width ?? 2) + 3,
-          pointRadius: 0, pointHoverRadius: 0, fill: false, tension: 0, spanGaps: true, isHidden: true, order: 1});
-      }
       datasets.push({
         label: s.name,
         data: s.values,
@@ -408,8 +403,9 @@ export class ChartComponent implements AfterViewInit, OnDestroy {
       });
     });
     const longLabels = labels.map(l => this.formatLabel(l, true));
-    // with layers the axis has round steps from the debts to the top, the same step on both sides of zero
-    const step = layers.length ? niceStep(Math.max(top, 1) / 4) : 0;
+    // with layers the axis has round steps from the debts to the top, the same step on both sides of zero, about eight
+    // of them over the whole height: the debts take no more room than they need
+    const step = layers.length ? niceStep(Math.max(top - bottom, 1) / 8) : 0;
     const bounds = layers.length ? {min: bottom < 0 ? -Math.ceil(-bottom / step) * step : 0,
       max: Math.ceil(top / step) * step} : {};
     // with layers: a hairline at the day under the pointer, whose values the readout shows

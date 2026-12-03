@@ -1528,6 +1528,7 @@ export const en = {
   'home.chart.shares': 'Shares of what you own',
   'home.chart.owned': 'Total of what you own',
   'home.chart.how': 'The top of the colours is what you own; the solid line is the net worth, after the debts (below zero).',
+  'home.chart.how.noProperty': 'The top of the colours is what you own without property and assets; the solid line is the net worth without them, after the debts (below zero).',
   'home.chart.showProperty': 'Include property and assets',
   'home.layer.savings': 'of which savings',
   'home.layer.credits': 'Money lent',

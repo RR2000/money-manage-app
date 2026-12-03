@@ -229,7 +229,7 @@ export class HomeComponent implements OnInit, OnDestroy {
       start: this.i18n.money(first.total, n!.currency, 0), end: this.i18n.money(last.total, n!.currency, 0),
       parts: layers.filter(l => !l.below).reverse().map(l => l.name).join(', ')}) : '';
     return {labels: points.map(p => p.date), series, layers, aria,
-      debts: layers.some(l => l.below)};
+      debts: layers.some(l => l.below), withProperty};
   });
 
   /** the property left out of the chart: the net worth without it, under the figure (which stays the whole one) */
@@ -485,7 +485,8 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   /** the chart in a large window: focus on its close button, the page under it does not scroll */
   expand(): void {
-    this.expandedHeight.set(expandedChartHeight(this.document.defaultView?.innerHeight ?? 800));
+    this.expandedHeight.set(expandedChartHeight(this.document.defaultView?.innerHeight ?? 800,
+      this.document.defaultView?.innerWidth));
     this.expanded.set(true);
     this.document.body.style.overflow = 'hidden';
     afterNextRender(() => this.dialog()?.nativeElement.querySelector<HTMLElement>('.close')?.focus(),
@@ -510,7 +511,8 @@ export class HomeComponent implements OnInit, OnDestroy {
   @HostListener('window:resize')
   onResize(): void {
     if (this.expanded()) {
-      this.expandedHeight.set(expandedChartHeight(this.document.defaultView?.innerHeight ?? 800));
+      this.expandedHeight.set(expandedChartHeight(this.document.defaultView?.innerHeight ?? 800,
+        this.document.defaultView?.innerWidth));
     }
   }
 
@@ -734,7 +736,11 @@ function monthOf(offset: number, now = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
-/** the large chart fills the window under its title, its period and its figure; a low window (phone on its side) less */
-export function expandedChartHeight(windowHeight: number): number {
-  return Math.max(180, Math.round(windowHeight - (windowHeight < 500 ? 190 : 290)));
+/**
+ * The large chart fills the window under its title, its period and its figure; a low window (phone on its side) less.
+ * In a narrow window the readout (the legend) goes under the chart: the chart takes at most half of the height.
+ */
+export function expandedChartHeight(windowHeight: number, windowWidth = Infinity): number {
+  const full = Math.round(windowHeight - (windowHeight < 500 ? 190 : 290));
+  return Math.max(180, windowWidth < 720 ? Math.min(full, Math.round(windowHeight * .5)) : full);
 }

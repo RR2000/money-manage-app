@@ -1530,6 +1530,7 @@ export const it: Record<MessageKey, string> = {
   'home.chart.shares': 'Quote su cio\' che possiedi',
   'home.chart.owned': 'Totale di cio\' che possiedi',
   'home.chart.how': 'La cima dei colori e\' cio\' che possiedi; la linea continua e\' il patrimonio netto, tolti i debiti (sotto lo zero).',
+  'home.chart.how.noProperty': 'La cima dei colori e\' cio\' che possiedi senza immobili e beni; la linea continua e\' il netto senza di essi, tolti i debiti (sotto lo zero).',
   'home.chart.showProperty': 'Includi immobili e beni',
   'home.layer.savings': 'di cui risparmi',
   'home.layer.credits': 'Crediti',

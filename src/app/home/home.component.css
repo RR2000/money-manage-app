@@ -23,10 +23,6 @@ a.small { font-weight: 600; }
 .custom .pair { display: flex; gap: 6px; min-width: 0; }
 .custom select { min-width: 0; min-height: 44px; padding: 8px 10px; font-size: 1rem; border-radius: 8px; }
 .without { margin: -4px 0 0; font-size: .9rem; color: var(--muted); }
-/* the real estate in the chart or not: a checkbox with a target of 44 px */
-.toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; width: fit-content; font-size: .88rem;
-  cursor: pointer; }
-.toggle input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 
 /* the large chart: most of the window, over the page, scrolling only up and down inside */
 .overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px;

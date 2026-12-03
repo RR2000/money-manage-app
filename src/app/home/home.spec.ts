@@ -380,13 +380,14 @@ describe('Home', () => {
     expect(row(0).slice(-2)).toEqual(['€31,600', '€31,600']);
     expect(text(el.querySelector('app-figure .big'))).toBe('€183,600');
     expect(text(el.querySelector('.without'))).toBe('Without property and assets: €31,600');
+    expect(text(el.querySelector('section.card p.note:last-of-type'))).toContain('the net worth without them');
     expect(localStorage.getItem('money.netWorth.property')).toBe('0');
   });
 
-  it('no property in the period: no choice to leave it out; no debts: no note on the line', () => {
+  it('no property in the period: no choice to leave it out; no debts: no note on the line; a part at 0 that day', () => {
     const fixture = open();
     const el: HTMLElement = fixture.nativeElement;
-    const today = point(isoDay(new Date()), 10000, 20000);
+    const today = point(isoDay(new Date()), 10000);
     netWorthCall().flush(netWorth({today, points: [point('2026-06-30', 9000, 18000), today]}));
     latestCall().flush([]);
     flushInstruments([]);
@@ -395,6 +396,8 @@ describe('Home', () => {
     expect(el.querySelector('.toggle')).toBeNull();
     const names = Array.from(el.querySelectorAll('app-chart .readout li .n')).map(n => text(n));
     expect(names).toEqual(['Net worth', 'Shares of what you own', 'Investments', 'Cash', 'Total of what you own']);
+    // a part of the chart that is nothing on that day stays in the legend, with a dash
+    expect(text(el.querySelector('app-chart .readout li.zero'))).toBe('Investments–');
     expect(Array.from(el.querySelectorAll('section.card p.note')).some(p => text(p).includes('solid line'))).toBe(false);
   });
 
@@ -404,10 +407,13 @@ describe('Home', () => {
     expect(niceStep(1)).toBe(1);
     expect(niceStep(180)).toBe(200);
   });
-  it('the large chart fills the window, less on a low one', () => {
+  it('the large chart fills the window, less on a low one, half of it on a narrow one', () => {
     expect(expandedChartHeight(900)).toBe(610);
     expect(expandedChartHeight(390)).toBe(200);
     expect(expandedChartHeight(300)).toBe(180);
+    // a phone: the readout under the chart, the chart half of the height
+    expect(expandedChartHeight(840, 390)).toBe(420);
+    expect(expandedChartHeight(900, 1400)).toBe(610);
   });
 
   it('to do: consents about to end, failed syncs, prices that stopped; "Sync now" reloads', () => {

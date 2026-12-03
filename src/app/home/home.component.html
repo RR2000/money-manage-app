@@ -223,7 +223,7 @@
                [currency]="netWorth()!.currency" [ariaLabel]="chart().aria" [monthTicks]="true"
                [shareNote]="'home.chart.shares' | t" [stackTotal]="'home.chart.owned' | t"/>
     @if (chart().debts) {
-      <p class="note"><app-icon name="info"/><span>{{ 'home.chart.how' | t }}</span></p>
+      <p class="note"><app-icon name="info"/><span>{{ (chart().withProperty ? 'home.chart.how' : 'home.chart.how.noProperty') | t }}</span></p>
     }
   } @else {
     <app-load-state [state]="chartState()" shape="chart" (retry)="loadNetWorth(true)"/>

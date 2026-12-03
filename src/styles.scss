@@ -190,3 +190,8 @@ button:disabled { opacity: .6; }
 .omi-auto p { margin: 0; }
 .omi-auto .check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
 .omi-auto .check input { width: 20px; height: 20px; min-height: 0; flex: none; }
+
+/* a checkbox with its words, a target of 44 px (the property in the net-worth chart or not) */
+.toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; width: fit-content; font-size: .88rem;
+  cursor: pointer; }
+.toggle input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
