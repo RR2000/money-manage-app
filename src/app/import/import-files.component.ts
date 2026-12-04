@@ -16,6 +16,8 @@ import {DetectedFile, MergeResult} from './import-types';
 import {addedOf, mergesOf, outlookOf} from './import-outlook';
 import {DETECT_MAX_FILES, ImportRequest, ImportService, REQUEST_MAX_BYTES} from './import.service';
 import {ImportPreviewComponent} from './import-preview.component';
+import {MailOrigin} from './import-mail.service';
+import {MailFileOpened} from './import-mail.component';
 import {doneText} from './import-outlook';
 
 export type RowState = 'detecting' | 'waiting' | 'checking' | 'ready' | 'failed' | 'importing' | 'done';
@@ -116,6 +118,7 @@ const SALVADANAIO_NAME = /salvadanaio/i;
                       <app-icon [name]="kindIcon(r)"/>
                       <span>{{ r.unsupported ? ('import.unsupported' | t) : r.kind ? (rowKindLabel(r) | t) : ('import.unknown' | t) }}</span>
                     </p>
+                    @if (fromMail(r)) {<p class="tag mail"><app-icon name="file"/><span>{{ 'import.mail.tag' | t }}</span></p>}
                     @if (yourTurn(r)) {<p class="tag"><app-icon name="hand"/><span>{{ 'import.turn' | t }}</span></p>}
                   </div>
                 }
@@ -361,6 +364,8 @@ export class ImportFilesComponent implements OnInit, OnDestroy {
   readonly accounts = input<string[]>([]);
   /** something was written: the history and the accounts are to be read again */
   readonly imported = output<void>();
+  /** a file that came by e-mail was written: the server deletes its bytes (added: on the first of a row) */
+  readonly mailFileDone = output<{ origin: MailOrigin; added: number | null }>();
 
   readonly groups = MODE_GROUPS;
   readonly kinds = KINDS;
@@ -381,6 +386,8 @@ export class ImportFilesComponent implements OnInit, OnDestroy {
   private nextId = 1;
   private calls = new Map<number, Subscription>();
   private instrumentsAsked = false;
+  /** the files that came by e-mail, and which file of which mail each one is */
+  private origins = new Map<File, MailOrigin>();
 
   /** something is still being read, checked or written: the import of all waits */
   readonly busy = computed(() => this.importing()
@@ -614,6 +621,21 @@ export class ImportFilesComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** the files of a mail, like files dropped; a file of a mail already in the list (not imported yet) is not added again */
+  addFromMail(items: MailFileOpened[]): void {
+    const there = new Set([...this.origins.entries()]
+      .filter(([f]) => this.rows().some(r => r.state !== 'done' && r.files.includes(f)))
+      .map(([, o]) => `${o.mailId}/${o.fileId}`));
+    const fresh = items.filter(i => !there.has(`${i.origin.mailId}/${i.origin.fileId}`));
+    fresh.forEach(i => this.origins.set(i.file, i.origin));
+    this.add(fresh.map(i => i.file));
+  }
+
+  /** a row with files that came by e-mail */
+  fromMail(r: ImportRow): boolean {
+    return r.files.some(f => this.origins.has(f));
+  }
+
   remove(r: ImportRow): void {
     this.calls.get(r.id)?.unsubscribe();
     this.calls.delete(r.id);
@@ -832,6 +854,7 @@ export class ImportFilesComponent implements OnInit, OnDestroy {
           r.state = 'done';
           const {added, look} = addedOf(r.kind!, written, r.result);
           r.done = doneText(this.i18n, added, look);
+          this.mailDone(r, added);
           if (madeNew) {
             this.accountMade(r, madeNew);
           }
@@ -846,6 +869,19 @@ export class ImportFilesComponent implements OnInit, OnDestroy {
         }
       }));
     });
+  }
+
+  /** the files of the row that came by e-mail are written: the server is told (the count on the first of them) */
+  private mailDone(r: ImportRow, added: number): void {
+    let first = true;
+    for (const f of r.files) {
+      const origin = this.origins.get(f);
+      if (origin) {
+        this.mailFileDone.emit({origin, added: first ? added : null});
+        this.origins.delete(f);
+        first = false;
+      }
+    }
   }
 
   /** a new account was made: the other rows that wanted one with that name now go into it, checked again */

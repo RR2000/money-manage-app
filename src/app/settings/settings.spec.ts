@@ -18,6 +18,8 @@ describe('Settings', () => {
   });
 
   afterEach(() => {
+    // the card of the import by e-mail asks once whether the server has it: not here (404)
+    http.match('/api/inbound-mail/settings').forEach(r => r.flush('', {status: 404, statusText: 'Not Found'}));
     http.verify();
     vi.restoreAllMocks();
   });
