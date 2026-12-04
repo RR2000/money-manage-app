@@ -23,6 +23,12 @@ export interface NetWorthPoint {
   total: number;
   /** the total in euro of today (real Italian inflation from that month), absent from older servers */
   realTotal?: number;
+  /** what turns an amount of that day into euro of today (absent from older servers) */
+  realFactor?: number;
+  /** inside `cash`: the rebuilt savings accounts (absent from older servers) */
+  savings?: number;
+  /** inside `otherAssets`: the money lent that comes back (absent from older servers) */
+  credits?: number;
 }
 
 /** GET /api/net-worth: from `from`, the end of every month and today; only euro, the rest counted in `excluded`. */

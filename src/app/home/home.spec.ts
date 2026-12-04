@@ -2,7 +2,8 @@ import {TestBed} from '@angular/core/testing';
 import {provideHttpClient} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {provideRouter} from '@angular/router';
-import {expandedChartHeight, HomeComponent} from './home.component';
+import {expandedChartHeight, HomeComponent, netWorthLayers, propertyOf, realFactor} from './home.component';
+import {niceStep} from '../ui/chart.component';
 import {daysSince, LatestMovement, NetWorth, NetWorthPoint} from './home.service';
 import {BankingService, BankLink} from '../banks/banking.service';
 import {Instrument} from '../instruments/instruments.component';
@@ -288,10 +289,131 @@ describe('Home', () => {
     expect(document.activeElement).toBe(expand);
   });
 
-  it('the large chart fills the window, less on a low one', () => {
+  // made-up parts: accounts 7,000 + savings 3,000, investments, crypto, pension, money lent 500 and a car 2,000, a flat,
+  // a loan; total 183,600
+  function parts(date: string, factor = 1): NetWorthPoint {
+    const p = {date, cash: 10000, savings: 3000, investments: 20000, crypto: 1500, pension: 5600, credits: 500,
+      otherAssets: 2500, realEstate: 150000, debts: -6000, realFactor: factor};
+    const total = p.cash + p.investments + p.crypto + p.pension + p.otherAssets + p.realEstate + p.debts;
+    return {...p, total, realTotal: Math.round(total * factor * 100) / 100};
+  }
+
+  it('the parts as layers from the bottom, each with its colour; a part at 0 on every day is not there', () => {
+    const points = [parts('2025-12-31', 1.02), {...parts('2026-11-30'), crypto: 0, total: 182100}];
+    const layers = netWorthLayers(points, true);
+    expect(layers.map(l => l.key)).toEqual(['home.pension', 'home.layer.credits', 'home.cash', 'nav.investments',
+      'nav.crypto', 'home.assets', 'home.debts']);
+    expect(layers.map(l => l.color)).toEqual(['--layer-1', '--layer-2', '--layer-3', '--layer-4', '--layer-5', '--layer-6',
+      '--layer-debt']);
+    expect(layers[1].values).toEqual([500, 500]);
+    // the cash, with the rebuilt savings said apart
+    expect(layers[2].values).toEqual([10000, 10000]);
+    expect(layers[2].detail).toEqual({key: 'home.layer.savings', values: [3000, 3000]});
+    expect(layers[4].values).toEqual([1500, 0]);
+    // the flat and the car, the money lent apart
+    expect(layers[5].values).toEqual([152000, 152000]);
+    expect(layers[6]).toEqual(expect.objectContaining({below: true, values: [-6000, -6000]}));
+    // the layers add up to the total
+    expect(layers.reduce((sum, l) => sum + l.values[0], 0)).toBe(points[0].total);
+    expect(propertyOf(points[0])).toBe(152000);
+
+    // without the property; no savings, no money lent, no crypto: not there, the others keep their colours
+    const plain = netWorthLayers([{...points[1], savings: undefined, credits: undefined, crypto: undefined}], false);
+    expect(plain.map(l => l.key)).toEqual(['home.pension', 'home.cash', 'nav.investments', 'home.debts']);
+    expect(plain.map(l => l.color)).toEqual(['--layer-1', '--layer-3', '--layer-4', '--layer-debt']);
+    expect(plain[1].detail).toBeUndefined();
+
+    // euro of today: the factor of the server, or from the totals on an older one
+    expect(realFactor(points[0])).toBe(1.02);
+    expect(realFactor({...points[0], realFactor: undefined, total: 1000, realTotal: 1100})).toBeCloseTo(1.1);
+    expect(realFactor({...points[0], realFactor: undefined, realTotal: undefined})).toBe(1);
+  });
+
+  it('the chart stacks the parts, the net worth and the euro of today over them, a readout says the values', () => {
+    const fixture = open();
+    const el: HTMLElement = fixture.nativeElement;
+    const today = parts(isoDay(new Date()));
+    netWorthCall().flush(netWorth({today, points: [parts('2025-12-31', 1.02), parts('2026-06-30', 1.01), today],
+      otherAssets: 2, debts: 1}));
+    latestCall().flush([]);
+    flushInstruments([]);
+    flushCosts();
+    fixture.detectChanges();
+
+    // the readout is the legend: the newest day, the two lines, then the layers from the top with their share of what
+    // is owned, the top of the stack, the debts below zero (no share)
+    const rows = () => Array.from(el.querySelectorAll('app-chart .readout li')).map(li =>
+      Array.from(li.querySelectorAll('span')).map(s => text(s)).filter(s => s).join(' | '));
+    expect(el.querySelector('app-chart .legend')).toBeNull();
+    expect(rows()).toEqual([
+      'Net worth | €183,600', 'In euro of today | €183,600', 'Shares of what you own',
+      'Property and assets | €152,000 | 80%', 'Crypto | €1,500 | 1%', 'Investments | €20,000 | 11%',
+      'Cash | €10,000 | 5%', 'of which savings | €3,000', 'Money lent | €500.00 | 0%', 'Pension funds | €5,600 | 3%',
+      'Total of what you own | €189,600', 'Debts | -⁠€6,000']);
+    expect(el.querySelectorAll('app-chart .readout i.layer').length).toBe(9);
+    expect(el.querySelector('app-chart .readout li.main')).toBeTruthy();
+    // the net worth is not the top of the colours when there are debts: said under the chart
+    expect(text(el.querySelector('section.card p.note:last-of-type'))).toContain('the solid line is the net worth');
+
+    // the table, newest first: the layers from the top, the net worth, the euro of today
+    const head = () => Array.from(el.querySelectorAll('app-chart thead th')).map(th => text(th)).slice(1);
+    expect(head()).toEqual(['Property and assets', 'Crypto', 'Investments', 'Cash', 'Money lent', 'Pension funds', 'Debts',
+      'Net worth', 'In euro of today']);
+    const row = (i: number) => Array.from(el.querySelectorAll('app-chart tbody tr')[i].querySelectorAll('td')).map(td => text(td));
+    expect(row(0)).toEqual(['€152,000', '€1,500', '€20,000', '€10,000', '€500.00', '€5,600', '-⁠€6,000', '€183,600',
+      '€183,600']);
+    expect(row(2).slice(-2)).toEqual(['€183,600', '€187,272']);
+    expect(el.querySelector('app-chart canvas')?.getAttribute('aria-label'))
+      .toContain('stacked from the top: Property and assets, Crypto, Investments, Cash, Money lent, Pension funds');
+
+    // without the property: the lines leave it out too, the figure stays the whole net worth with a line under it;
+    // remembered on this browser
+    const box = el.querySelector<HTMLInputElement>('.toggle input')!;
+    expect(text(el.querySelector('.toggle'))).toBe('Include property and assets');
+    expect(box.checked).toBe(true);
+    expect(el.querySelector('.without')).toBeNull();
+    box.checked = false;
+    box.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(head()).toEqual(['Crypto', 'Investments', 'Cash', 'Money lent', 'Pension funds', 'Debts',
+      'Net worth without property and assets', 'In euro of today']);
+    expect(row(0).slice(-2)).toEqual(['€31,600', '€31,600']);
+    expect(text(el.querySelector('app-figure .big'))).toBe('€183,600');
+    expect(text(el.querySelector('.without'))).toBe('Without property and assets: €31,600');
+    expect(text(el.querySelector('section.card p.note:last-of-type'))).toContain('the net worth without them');
+    expect(localStorage.getItem('money.netWorth.property')).toBe('0');
+  });
+
+  it('no property in the period: no choice to leave it out; no debts: no note on the line; a part at 0 that day', () => {
+    const fixture = open();
+    const el: HTMLElement = fixture.nativeElement;
+    const today = point(isoDay(new Date()), 10000);
+    netWorthCall().flush(netWorth({today, points: [point('2026-06-30', 9000, 18000), today]}));
+    latestCall().flush([]);
+    flushInstruments([]);
+    flushCosts();
+    fixture.detectChanges();
+    expect(el.querySelector('.toggle')).toBeNull();
+    const names = Array.from(el.querySelectorAll('app-chart .readout li .n')).map(n => text(n));
+    expect(names).toEqual(['Net worth', 'Shares of what you own', 'Investments', 'Cash', 'Total of what you own']);
+    // a part of the chart that is nothing on that day stays in the legend, with a dash
+    expect(text(el.querySelector('app-chart .readout li.zero'))).toBe('Investments–');
+    expect(Array.from(el.querySelectorAll('section.card p.note')).some(p => text(p).includes('solid line'))).toBe(false);
+  });
+
+  it('round steps for the axis of a stack', () => {
+    expect(niceStep(43000)).toBe(50000);
+    expect(niceStep(21000)).toBe(25000);
+    expect(niceStep(1)).toBe(1);
+    expect(niceStep(180)).toBe(200);
+  });
+  it('the large chart fills the window, less on a low one, half of it on a narrow one', () => {
     expect(expandedChartHeight(900)).toBe(610);
     expect(expandedChartHeight(390)).toBe(200);
     expect(expandedChartHeight(300)).toBe(180);
+    // a phone: the readout under the chart, the chart half of the height
+    expect(expandedChartHeight(840, 390)).toBe(420);
+    expect(expandedChartHeight(900, 1400)).toBe(610);
   });
 
   it('to do: consents about to end, failed syncs, prices that stopped; "Sync now" reloads', () => {

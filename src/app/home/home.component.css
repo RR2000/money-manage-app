@@ -11,11 +11,18 @@ a.small { font-weight: 600; }
 /* net worth: the periods, the custom one by month, the button that makes the chart large */
 .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
 .btn.square { min-width: 44px; min-height: 44px; padding: 0; --icon-size: 20px; }
+/* phone: the button that makes the chart large on the row of the title, the periods on a row of their own */
+@media (max-width: 599px) {
+  .card-head > .label { flex: 1; }
+  .card-head > .tools { display: contents; }
+  .card-head > .tools .ranges { order: 3; }
+}
 .custom { display: flex; flex-wrap: wrap; gap: 8px 16px; min-width: 0; }
 .custom fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .custom legend { padding: 0 0 4px; font-size: .84rem; font-weight: 600; }
 .custom .pair { display: flex; gap: 6px; min-width: 0; }
 .custom select { min-width: 0; min-height: 44px; padding: 8px 10px; font-size: 1rem; border-radius: 8px; }
+.without { margin: -4px 0 0; font-size: .9rem; color: var(--muted); }
 
 /* the large chart: most of the window, over the page, scrolling only up and down inside */
 .overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px;
