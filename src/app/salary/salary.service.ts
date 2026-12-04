@@ -94,11 +94,94 @@ export interface SalaryYear {
   checks: SalaryCheck[];
 }
 
+/**
+ * RECEIVED: the fund got the same amount, lag months later; RECEIVED_TOGETHER: with the next month's in one payment;
+ * AMOUNT_DIFFERENT: another amount (difference: fund less payslips); NOT_COVERED: due outside the statements imported;
+ * MISSING: not at the fund although a statement covers it
+ */
+export type TfrMonthStatus = 'RECEIVED' | 'RECEIVED_TOGETHER' | 'AMOUNT_DIFFERENT' | 'NOT_COVERED' | 'MISSING';
+
+export interface TfrMonth {
+  /** '2026-03' */
+  month: string;
+  payslips: number;
+  fundDay: string | null;
+  fund: number | null;
+  status: TfrMonthStatus;
+  lag: number | null;
+  difference: number | null;
+}
+
+/** a TFR row of the fund no payslip matches: NO_PAYSLIP (none imported for that month) or NOT_MATCHED */
+export interface TfrUnmatched {
+  day: string;
+  amount: number;
+  pending: boolean;
+  status: 'NO_PAYSLIP' | 'NOT_MATCHED';
+}
+
+/**
+ * One year: the payslips' TFR, the TFR the fund received in it, what reached the fund in a later year, what came from
+ * earlier years' payslips, not covered by a statement, received for a month with no payslip, and what is left
+ * unexplained; then the fund's own and employer contributions, other, fees, pending at the end, value at the end.
+ */
+export interface TfrYear {
+  year: number;
+  payslips: number;
+  fund: number;
+  toLaterYears: number;
+  fromEarlierYears: number;
+  notCovered: number;
+  noPayslip: number;
+  unexplained: number;
+  employee: number;
+  employer: number;
+  other: number;
+  fees: number;
+  pending: number;
+  valueDay: string | null;
+  value: number | null;
+}
+
+export interface TfrStatement {
+  year: number;
+  startDay: string | null;
+  day: string;
+  value: number;
+  tfrTotal: number | null;
+  employeeTotal: number | null;
+  employerTotal: number | null;
+  otherTotal: number | null;
+}
+
+/** the payslips' TFR to the fund against the fund's statements */
+export interface TfrCheck {
+  coveredFrom: string;
+  coveredTo: string;
+  usualLag: number;
+  payslips: number;
+  fund: number;
+  notCovered: number;
+  noPayslip: number;
+  unexplained: number;
+  employee: number;
+  employer: number;
+  other: number;
+  fees: number;
+  pending: number;
+  latest: TfrStatement;
+  years: TfrYear[];
+  months: TfrMonth[];
+  unmatched: TfrUnmatched[];
+}
+
 /** GET /api/salary */
 export interface SalaryOverview {
   months: SalaryMonth[];
   years: SalaryYear[];
   tfrToFund: number;
+  /** null: no statement of a fund imported (absent from an older backend) */
+  tfrCheck?: TfrCheck | null;
 }
 
 export interface PensionEstimateRow {

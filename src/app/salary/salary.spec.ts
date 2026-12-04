@@ -3,7 +3,7 @@ import {provideRouter} from '@angular/router';
 import {provideHttpClient} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {SalaryPageComponent} from './salary-page.component';
-import {PensionEstimate, SalaryMonth, SalaryOverview, SalaryYear} from './salary.service';
+import {PensionEstimate, SalaryMonth, SalaryOverview, SalaryYear, TfrCheck, TfrYear} from './salary.service';
 import {samplePayslips} from './sample-payslips.testing';
 
 // made-up data only
@@ -90,6 +90,52 @@ describe('Salary page', () => {
     expect(el.querySelectorAll('.years .checks li.bad').length).toBe(1);
     expect(text(el.querySelector('.years .checks li.bad'))).toContain('Income tax withheld');
     expect(el.querySelector('app-chart')).not.toBeNull();
+  });
+
+  it('explains the TFR of the payslips against the fund by year, and shows what is not explained', () => {
+    const fixture = TestBed.createComponent(SalaryPageComponent);
+    fixture.detectChanges();
+    const year = (extra: Partial<TfrYear>): TfrYear => ({year: 2030, payslips: 0, fund: 0, toLaterYears: 0,
+      fromEarlierYears: 0, notCovered: 0, noPayslip: 0, unexplained: 0, employee: 0, employer: 0, other: 0, fees: 0,
+      pending: 0, valueDay: null, value: null, ...extra});
+    const check: TfrCheck = {coveredFrom: '2030-01-01', coveredTo: '2031-12-31', usualLag: 1, payslips: 650,
+      fund: 520, notCovered: 30, noPayslip: 0, unexplained: 100, employee: 25, employer: 0, other: 0, fees: 10,
+      pending: 0,
+      latest: {year: 2031, startDay: '2030-12-31', day: '2031-12-31', value: 600, tfrTotal: 520, employeeTotal: 25,
+        employerTotal: 0, otherTotal: 0},
+      years: [
+        year({year: 2030, payslips: 330, fund: 200, toLaterYears: 130, fees: 10, employee: 25, valueDay: '2030-12-31',
+          value: 230}),
+        year({year: 2031, payslips: 320, fund: 320, fromEarlierYears: 130, notCovered: 30, unexplained: 100,
+          valueDay: '2031-12-31', value: 600})],
+      months: [
+        {month: '2030-12', payslips: 130, fundDay: '2031-01-31', fund: 130, status: 'RECEIVED', lag: 1, difference: null},
+        {month: '2031-06', payslips: 100, fundDay: null, fund: null, status: 'MISSING', lag: null, difference: null},
+        {month: '2031-12', payslips: 30, fundDay: null, fund: null, status: 'NOT_COVERED', lag: null, difference: null}],
+      unmatched: []};
+    http.expectOne('/api/salary').flush({...overview(), tfrCheck: check});
+    http.expectOne('/api/pension-funds').flush([]);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const card = el.querySelector('section[aria-labelledby=salary-tfr]') as HTMLElement;
+    expect(text(card)).toContain('one month later');
+    expect(text(card.querySelector('.verdict.bad'))).toContain('Not explained by the statements');
+    const years = Array.from(card.querySelectorAll('.tfr-years > li')).map(text);
+    expect(years[0]).toContain('2031');
+    expect(years[0]).toContain('is TFR of the year before');
+    expect(years[0]).toContain('not explained');
+    expect(years[1]).toContain('reached the fund the year after');
+    expect(years[1]).toContain('fees taken');
+    expect(card.querySelectorAll('.tfr-years li.bad').length).toBe(1);
+    expect(text(card)).toContain('To look at');
+    expect(text(card)).toContain('not at the fund although a statement covers it');
+    expect(text(el.querySelector('.tiles'))).toContain('3 to look at');
+    expect(text(el.querySelector('.tiles'))).toContain('Pension fund: +€100.00 of TFR not explained');
+  });
+
+  it('has no TFR card without a statement of the fund', () => {
+    const fixture = open();
+    expect((fixture.nativeElement as HTMLElement).querySelector('section[aria-labelledby=salary-tfr]')).toBeNull();
   });
 
   it('answers at a glance: the last month, the last twelve months against the twelve before, raises, years', () => {

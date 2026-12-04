@@ -11,7 +11,7 @@ import {SalaryYearsComponent} from './salary-years.component';
 import {SalaryText} from './salary-text';
 import {PensionFund, PensionService} from '../assets/pension.service';
 import {
-  PensionEstimate, SalaryMonth, SalaryOverview, SalaryService
+  PensionEstimate, SalaryMonth, SalaryOverview, SalaryService, TfrMonth, TfrYear
 } from './salary.service';
 import {
   checkCounts, extras, PayBreakdown, payBreakdown, PayChange, period, raises, regularMonths, rolling, SalaryChecks,
@@ -24,7 +24,9 @@ import {PayBreakdownComponent} from './pay-breakdown.component';
  * the yearly certificates (CU) confirm, the monthly net and gross with the thirteenth month apart, the raises of the
  * monthly pay, the calendar years (whole ones against the year before, the running one against the same months and to
  * its end), the payslips month by month with the bank credit of each pay day, and a pension fund's estimate rebuilt
- * from the TFR the payslips paid in. The PDFs are imported on the import page.
+ * from the TFR the payslips paid in, with the payslips' TFR against what the fund's statements say it received (the
+ * differences explained by year and month, what is not explained shown as such). The PDFs are imported on the
+ * import page.
  */
 @Component({
   selector: 'app-salary-page',
@@ -67,6 +69,10 @@ import {PayBreakdownComponent} from './pay-breakdown.component';
                   <span>{{ (c.cuTotal ? 'salary.checks.cu' : 'salary.checks.noCu') | t: {ok: c.cuOk, total: c.cuTotal} }}</span></span>
                 @if (c.cuMissing.length) {
                   <span class="note check bad"><app-icon name="warn"/><span>{{ 'salary.checks.cuMissing' | t: {years: c.cuMissing.join(', ')} }}</span></span>
+                }
+                @if (d.tfrCheck; as t) {
+                  <span class="note check" [class.bad]="!zero(t.unexplained)"><app-icon [name]="zero(t.unexplained) ? 'ok' : 'warn'"/>
+                    <span>{{ zero(t.unexplained) ? ('salary.checks.tfr' | t) : ('salary.checks.tfr.bad' | t: {amount: signed(t.unexplained)}) }}</span></span>
                 }</div>
             }
           </section>
@@ -149,6 +155,60 @@ import {PayBreakdownComponent} from './pay-breakdown.component';
               {{ 'salary.months.all' | t: {count: monthsNewest().length} }}</button>
           }
         </section>
+
+        @if (d.tfrCheck; as t) {
+          <section class="card" aria-labelledby="salary-tfr">
+            <h2 id="salary-tfr">{{ 'salary.tfr' | t }}</h2>
+            <p class="small">{{ 'salary.tfr.text' | t: {from: i18n.date(t.coveredFrom), to: i18n.date(t.coveredTo)} }}
+              {{ (t.usualLag === 0 ? 'salary.tfr.lag.none' : t.usualLag === 1 ? 'salary.tfr.lag.one' : 'salary.tfr.lag') | t: {count: t.usualLag} }}</p>
+            <p class="figures">{{ 'salary.tfr.figures' | t: {payslips: money(t.payslips), fund: money(t.fund)} }}</p>
+            <p class="verdict" [class.bad]="!zero(t.unexplained)">
+              <app-icon [name]="zero(t.unexplained) ? 'ok' : 'warn'"/>
+              <span>{{ zero(t.unexplained) ? ('salary.tfr.explained' | t) : ('salary.tfr.unexplained' | t: {amount: signed(t.unexplained)}) }}</span></p>
+            <ul class="tfr-years">
+              @for (y of tfrYearsNewest(); track y.year) {
+                <li>
+                  <div class="row"><b>{{ y.year }}</b>
+                    @if (y.value !== null && y.valueDay) {
+                      <span class="small">{{ 'salary.tfr.value' | t: {day: i18n.date(y.valueDay), value: money(y.value)} }}</span>
+                    }</div>
+                  <p class="figures">{{ 'salary.tfr.figures' | t: {payslips: money(y.payslips), fund: money(y.fund)} }}</p>
+                  <ul class="checks">
+                    @for (r of reasons(y); track r.key) {
+                      <li [class.bad]="r.key === 'salary.tfr.year.unexplained'" [class.why]="r.key !== 'salary.tfr.year.unexplained'">
+                        <app-icon [name]="r.key === 'salary.tfr.year.unexplained' ? 'warn' : 'info'"/>
+                        <span>{{ r.key | t: {amount: r.amount} }}</span></li>
+                    }
+                  </ul>
+                  @if (!zero(y.employee) || !zero(y.employer) || !zero(y.other) || !zero(y.fees)) {
+                    <p class="small">{{ 'salary.tfr.onTop' | t: {employee: money(y.employee), employer: money(y.employer + y.other),
+                      fees: money(y.fees)} }}</p>
+                  }
+                </li>
+              }
+            </ul>
+            @if (tfrIssues().length) {
+              <h3>{{ 'salary.tfr.issues' | t }}</h3>
+              <ul class="checks">
+                @for (line of tfrIssues(); track $index) {
+                  <li class="bad"><app-icon name="warn"/><span>{{ line }}</span></li>
+                }
+              </ul>
+            }
+            <p class="small">{{ 'salary.tfr.latest' | t: {day: i18n.date(t.latest.day), tfr: maybe(t.latest.tfrTotal),
+              employee: maybe(t.latest.employeeTotal), employer: maybe(t.latest.employerTotal)} }}</p>
+            <details class="tfr-months">
+              <summary>{{ 'salary.tfr.months' | t }}<app-icon class="chev" name="chevronRight"/></summary>
+              <ul class="checks">
+                @for (m of tfrMonthsNewest(); track m.month) {
+                  <li [class.bad]="m.status === 'MISSING' || m.status === 'AMOUNT_DIFFERENT'" [class.why]="m.status === 'NOT_COVERED'">
+                    <app-icon [name]="m.status === 'MISSING' || m.status === 'AMOUNT_DIFFERENT' ? 'warn' : m.status === 'NOT_COVERED' ? 'info' : 'ok'"/>
+                    <span>{{ tfrMonthText(m) }}</span></li>
+                }
+              </ul>
+            </details>
+          </section>
+        }
       } @else {
         <section class="card"><app-load-state [state]="state()" [emptyText]="'salary.empty' | t" (retry)="load()"/></section>
       }
@@ -216,9 +276,11 @@ import {PayBreakdownComponent} from './pay-breakdown.component';
     .tfr { margin: 4px 0 0; }
     .more { justify-self: start; margin-top: 8px; }
     ul { list-style: none; margin: 0; padding: 0; }
-    .months, .funds { display: grid; gap: 8px; min-width: 0; }
-    .funds > li { display: grid; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line); min-width: 0; }
-    .funds > li:first-child { border-top: 0; }
+    .months, .funds, .tfr-years, .checks { display: grid; gap: 8px; min-width: 0; }
+    .funds > li, .tfr-years > li { display: grid; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line); min-width: 0; }
+    .funds > li:first-child, .tfr-years > li:first-child { border-top: 0; }
+    .checks li { display: flex; gap: 6px; align-items: flex-start; overflow-wrap: anywhere; min-width: 0; }
+    .checks li app-icon { color: var(--good); }
     .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
     .bank { display: flex; gap: 6px; align-items: flex-start; overflow-wrap: anywhere; min-width: 0; }
     .bank app-icon { color: var(--good); }
@@ -243,6 +305,13 @@ import {PayBreakdownComponent} from './pay-breakdown.component';
     .status { display: flex; gap: 6px; align-items: center; margin: 8px 0 0; color: var(--good); font-weight: 600; }
     .status:empty { display: none; }
     .funds p { margin: 4px 0 0; }
+    .verdict { display: flex; gap: 6px; align-items: flex-start; margin: 8px 0; font-weight: 600; color: var(--good); }
+    .verdict app-icon { color: inherit; }
+    .verdict.bad { color: var(--bad); }
+    h3 { margin: 12px 0 4px; font-size: 1rem; }
+    .checks li.why app-icon { color: var(--muted); }
+    .tfr-months { margin-top: 8px; }
+    .tfr-months .checks { margin-top: 8px; }
     .card > .btn.primary, .funds .btn.primary { justify-self: start; margin-top: 8px; }
     .btn { min-height: 44px; }
   `]
@@ -261,6 +330,20 @@ export class SalaryPageComponent implements OnInit {
   readonly pensionError = signal('');
   readonly pensionStatus = signal('');
 
+  readonly tfrYearsNewest = computed(() => [...(this.data()?.tfrCheck?.years ?? [])].reverse());
+  readonly tfrMonthsNewest = computed(() => [...(this.data()?.tfrCheck?.months ?? [])].reverse());
+  /** what the statements do not explain: months missing or different at the fund, fund rows no payslip matches */
+  readonly tfrIssues = computed(() => {
+    const t = this.data()?.tfrCheck;
+    if (!t) {
+      return [];
+    }
+    const months = t.months.filter(m => m.status === 'MISSING' || m.status === 'AMOUNT_DIFFERENT')
+      .map(m => this.tfrMonthText(m));
+    const rows = t.unmatched.map(u => this.i18n.t(u.status === 'NO_PAYSLIP' ? 'salary.tfr.row.noPayslip' : 'salary.tfr.row.notMatched',
+      {day: this.i18n.date(u.day), amount: this.money(u.amount)}));
+    return [...months, ...rows];
+  });
   readonly monthsNewest = computed(() => [...(this.data()?.months ?? [])].reverse());
   /** the newest twelve payslips, all of them on request */
   readonly allMonths = signal(false);
@@ -378,7 +461,8 @@ export class SalaryPageComponent implements OnInit {
   }
 
   toLook(c: SalaryChecks): number {
-    return c.bankTotal - c.bankFound + c.cuTotal - c.cuOk + c.cuMissing.length;
+    const tfr = this.data()?.tfrCheck;
+    return c.bankTotal - c.bankFound + c.cuTotal - c.cuOk + c.cuMissing.length + (tfr && !this.zero(tfr.unexplained) ? 1 : 0);
   }
 
   /**
@@ -423,6 +507,46 @@ export class SalaryPageComponent implements OnInit {
     return this.i18n.signedMoney(value, 'EUR');
   }
 
+  zero(value: number): boolean {
+    return Math.abs(value) < 0.005;
+  }
+
+  /** the reasons of a year's difference that are not zero; what is left unexplained always last */
+  reasons(y: TfrYear): {key: MessageKey; amount: string}[] {
+    const out: {key: MessageKey; amount: string}[] = [];
+    const add = (key: MessageKey, value: number) => {
+      if (!this.zero(value)) {
+        out.push({key, amount: this.money(value)});
+      }
+    };
+    add('salary.tfr.year.toLater', y.toLaterYears);
+    add('salary.tfr.year.fromEarlier', y.fromEarlierYears);
+    add('salary.tfr.year.notCovered', y.notCovered);
+    add('salary.tfr.year.noPayslip', y.noPayslip);
+    add('salary.tfr.year.pending', y.pending);
+    if (!this.zero(y.unexplained)) {
+      out.push({key: 'salary.tfr.year.unexplained', amount: this.signed(y.unexplained)});
+    }
+    return out;
+  }
+
+  tfrMonthText(m: TfrMonth): string {
+    const month = this.i18n.month(m.month);
+    const payslips = this.money(m.payslips);
+    switch (m.status) {
+      case 'RECEIVED':
+      case 'RECEIVED_TOGETHER':
+        return this.i18n.t(m.status === 'RECEIVED' ? 'salary.tfr.month.received' : 'salary.tfr.month.together',
+          {month, payslips, day: this.i18n.date(m.fundDay), fund: this.maybe(m.fund), lag: m.lag ?? 0});
+      case 'AMOUNT_DIFFERENT':
+        return this.i18n.t('salary.tfr.month.different', {month, payslips, day: this.i18n.date(m.fundDay),
+          fund: this.maybe(m.fund), diff: this.signed(m.difference ?? 0)});
+      case 'NOT_COVERED':
+        return this.i18n.t('salary.tfr.month.notCovered', {month, payslips});
+      default:
+        return this.i18n.t('salary.tfr.month.missing', {month, payslips});
+    }
+  }
 
   bankBad(m: SalaryMonth): boolean {
     return !!m.bank && Math.abs(m.bank.difference) >= 0.005;
