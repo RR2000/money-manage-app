@@ -3,7 +3,7 @@ import {provideRouter} from '@angular/router';
 import {provideHttpClient} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {SalaryPageComponent} from './salary-page.component';
-import {PensionEstimate, SalaryImport, SalaryMonth, SalaryOverview, SalaryYear} from './salary.service';
+import {PensionEstimate, SalaryMonth, SalaryOverview, SalaryYear} from './salary.service';
 import {samplePayslips} from './sample-payslips.testing';
 
 // made-up data only
@@ -183,34 +183,13 @@ describe('Salary page', () => {
     expect(el.querySelector('.months ~ button')).toBeNull();
   });
 
-  it('checks the files first, then adds only what is new', () => {
+  it('the PDFs are imported on the import page: a link, no file box here', () => {
     const fixture = open();
-    const page = fixture.componentInstance;
-    page.picked({0: new File(['x'], '2026-04.pdf'), length: 1, item: () => null} as unknown as FileList);
-    page.check();
-    const dry = http.expectOne('/api/salary/import');
-    expect((dry.request.body as FormData).get('dryRun')).toBe('true');
-    const result: SalaryImport = {dryRun: true, payslipsAdded: 1, certificatesAdded: 0, files: [
-      {name: '2026-04.pdf', kind: 'PAYSLIP', period: '2026-04', status: 'NEW', gross: 2000, net: 1600, problems: []},
-      {name: 'x.pdf', kind: null, period: null, status: 'UNREADABLE', gross: null, net: null, problems: []}]};
-    dry.flush(result);
-    fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
-    const files = Array.from(el.querySelectorAll('.files li')).map(text);
-    expect(files[0]).toContain('April 2026');
-    expect(files[0]).toContain('new');
-    expect(files[1]).toContain('not a payslip or a certificate that can be read');
-
-    page.write();
-    const real = http.expectOne('/api/salary/import');
-    expect((real.request.body as FormData).get('dryRun')).toBe('false');
-    real.flush({...result, dryRun: false});
-    http.expectOne('/api/salary').flush(overview());
-    http.expectOne('/api/pension-funds').flush([]);
-    fixture.detectChanges();
-    expect(text(el.querySelector('section[aria-labelledby=salary-import] [role=status]')))
-      .toBe('1 payslip and 0 certificates added.');
-    expect(el.querySelector('.files')).toBeNull();
+    const link = el.querySelector('app-page-header a.btn');
+    expect(text(link)).toBe('Import a file');
+    expect(link?.getAttribute('href')).toBe('/import');
+    expect(el.querySelector('input[type=file]')).toBeNull();
   });
 
   it('compares a pension fund with the payslips, then replaces its estimate', () => {
