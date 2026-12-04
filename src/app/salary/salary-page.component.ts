@@ -14,8 +14,10 @@ import {
   PensionEstimate, SALARY_MAX_BYTES, SALARY_MAX_FILES, SalaryImport, SalaryMonth, SalaryOverview, SalaryService
 } from './salary.service';
 import {
-  checkCounts, extras, PayChange, period, raises, regularMonths, rolling, SalaryChecks, SalaryWindow
+  checkCounts, extras, PayBreakdown, payBreakdown, PayChange, period, raises, regularMonths, rolling, SalaryChecks,
+  SalaryWindow
 } from './salary-figures';
+import {PayBreakdownComponent} from './pay-breakdown.component';
 
 /**
  * /salary: what a month pays now and the last twelve months against the twelve before, how many payslips the bank and
@@ -26,7 +28,8 @@ import {
  */
 @Component({
   selector: 'app-salary-page',
-  imports: [TPipe, PageHeaderComponent, LoadStateComponent, IconComponent, ChartComponent, SalaryYearsComponent],
+  imports: [TPipe, PageHeaderComponent, LoadStateComponent, IconComponent, ChartComponent, SalaryYearsComponent,
+    PayBreakdownComponent],
   template: `
     <div class="page">
       <app-page-header [title]="'salary.title' | t" [subtitle]="'salary.subtitle' | t"/>
@@ -130,16 +133,8 @@ import {
                       <app-icon [name]="m.bank ? (bankBad(m) ? 'warn' : 'ok') : 'info'"/>{{ bankText(m) }}</span>
                     <app-icon class="chev" name="chevronRight"/>
                   </summary>
-                  <dl>
-                    <div><dt>{{ 'salary.gross' | t }}</dt><dd>{{ money(m.gross) }}</dd></div>
-                    <div><dt>{{ 'salary.incomeTax' | t }}</dt><dd>{{ maybe(m.incomeTax) }}</dd></div>
-                    <div><dt>{{ 'salary.social' | t }}</dt><dd>{{ money(m.social) }}</dd></div>
-                    <div><dt>{{ 'salary.localTax' | t }}</dt><dd>{{ money(m.regionalTax + m.municipalTax) }}</dd></div>
-                    @if (m.overtime) {<div><dt>{{ 'salary.overtime' | t }}</dt><dd>{{ money(m.overtime) }}</dd></div>}
-                    @if (m.bonus) {<div><dt>{{ 'salary.bonus' | t }}</dt><dd>{{ money(m.bonus) }}</dd></div>}
-                    @if (m.thirteenthPay) {<div><dt>{{ 'salary.thirteenth' | t }}</dt><dd>{{ money(m.thirteenthPay) }}</dd></div>}
-                    @if (m.tfrToFund) {<div><dt>{{ 'salary.tfrToFund' | t }}</dt><dd>{{ money(m.tfrToFund) }}</dd></div>}
-                    @if (m.tfrToTreasury) {<div><dt>{{ 'salary.tfrToTreasury' | t }}</dt><dd>{{ money(m.tfrToTreasury) }}</dd></div>}
+                  <app-pay-breakdown [breakdown]="breakdownOf(m)"/>
+                  <dl class="facts">
                     @if (m.payDay) {<div><dt>{{ 'salary.payDay' | t }}</dt><dd>{{ i18n.date(m.payDay) }}</dd></div>}
                     <div><dt>{{ 'salary.employer' | t }}</dt><dd class="text">{{ m.employer }}</dd></div>
                   </dl>
@@ -267,7 +262,8 @@ import {
     summary .what { flex: 1 1 140px; }
     summary .net { font-weight: 700; font-variant-numeric: tabular-nums; }
     summary .bank { flex: 1 1 100%; color: var(--muted); font-size: .85rem; }
-    dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 6px 16px; margin: 8px 0 0; }
+    dl.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 6px 16px;
+      margin: 10px 0 0; padding-top: 8px; border-top: 1px dashed var(--line); font-size: .9rem; }
     dl div { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
     dt { color: var(--muted); }
     dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
@@ -454,6 +450,11 @@ export class SalaryPageComponent implements OnInit {
 
   money(value: number): string {
     return this.i18n.money(value, 'EUR');
+  }
+
+  /** a payslip as a sum: + gross, − what was withheld, = net; the TFR apart */
+  breakdownOf(m: SalaryMonth): PayBreakdown {
+    return payBreakdown(m);
   }
 
   maybe(value: number | null): string {

@@ -4,7 +4,8 @@ import {TPipe} from '../i18n/t.pipe';
 import {MessageKey} from '../i18n/messages.en';
 import {IconComponent} from '../ui/icon.component';
 import {SalaryCheck, SalaryOverview, SalaryYear} from './salary.service';
-import {YearRow, yearRows} from './salary-figures';
+import {payBreakdown, PayBreakdown, YearFigures, YearRow, yearRows} from './salary-figures';
+import {PayBreakdownComponent} from './pay-breakdown.component';
 import {SalaryText} from './salary-text';
 
 /**
@@ -14,7 +15,7 @@ import {SalaryText} from './salary-text';
  */
 @Component({
   selector: 'app-salary-years',
-  imports: [TPipe, IconComponent],
+  imports: [TPipe, IconComponent, PayBreakdownComponent],
   template: `
     <section class="card" aria-labelledby="salary-years">
       <h2 id="salary-years">{{ 'salary.years' | t }}</h2>
@@ -46,14 +47,8 @@ import {SalaryText} from './salary-text';
               @if (y.row.kind === 'running' && y.row.estimate) {
                 <p class="small">{{ (y.prior?.thirteenth ? 'salary.year.estimateHow' : 'salary.year.estimateHow.no13') | t }}</p>
               }
-              <dl>
-                @for (f of figureRows(y.row); track f.key) {
-                  <div><dt>{{ f.label }}</dt><dd>{{ x.whole(f.now) }}</dd>
-                    @if (f.before !== null) {
-                      <span [class]="x.tone(f.now - f.before, f.good)"><span aria-hidden="true">{{ x.arrow(f.now - f.before) }} </span>{{ x.changeText(f.now, f.before) }}</span>
-                    }</div>
-                }
-              </dl>
+              <app-pay-breakdown [breakdown]="breakdownOf(y.row.figures)" [cents]="false"
+                                 [before]="y.row.before ? breakdownOf(y.row.before) : null" [soFar]="y.row.kind === 'running'"/>
               @if (y.cu) {
                 @if (y.cu.certificateId === null) {
                   <p class="small">{{ (y.row.kind === 'running' ? 'salary.cu.later' : 'salary.cu.missing') | t: {year: y.row.year, next: y.row.year + 1} }}</p>
@@ -100,13 +95,6 @@ import {SalaryText} from './salary-text';
     .up { color: var(--good); }
     .down { color: var(--bad); }
     .flat { color: var(--muted); }
-    dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 8px 0 4px; }
-    dl div { display: grid; align-content: start; min-width: 0; }
-    dt { color: var(--muted); font-size: .82rem; }
-    dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
-    @container years (min-width: 640px) {
-      dl { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-    }
     .cu > summary { gap: 6px; flex-wrap: nowrap; padding-right: 0; color: var(--good); font-size: .9rem; }
     .cu > summary.bad { color: var(--bad); }
     .checks li { display: flex; gap: 6px; align-items: flex-start; overflow-wrap: anywhere; min-width: 0; }
@@ -130,7 +118,8 @@ export class SalaryYearsComponent {
     // a certificate with no payslip of its year: a year with nothing paid, so its checks are not lost
     for (const y of d.years.filter(y => !rows.some(r => r.year === y.year))) {
       all.push({row: {year: y.year, kind: 'partial', months: 0, firstMonth: 0, lastMonth: 0, thirteenth: false,
-        figures: {net: 0, gross: 0, incomeTax: 0, social: 0, tfrToFund: 0}, before: null, beforePartial: false,
+        figures: {net: 0, gross: 0, deductions: 0, incomeTax: 0, social: 0, regionalTax: 0, municipalTax: 0, tfrToFund: 0,
+          tfrToTreasury: 0, overtime: 0, bonus: 0, thirteenthPay: 0}, before: null, beforePartial: false,
         estimate: null}, cu: y, prior: null});
     }
     return all.sort((a, b) => b.row.year - a.row.year);
@@ -168,23 +157,9 @@ export class SalaryYearsComponent {
       : this.i18n.t('salary.year.fullFirst');
   }
 
-  /** the figures of a year with what they compare with; gross (and net) are yours, the rest is neutral */
-  figureRows(row: YearRow): { key: string; label: string; now: number; before: number | null; good: boolean }[] {
-    const b = row.before;
-    const running = row.kind === 'running';
-    const rows = [
-      {key: 'gross', label: this.i18n.t(running ? 'salary.fig.grossSoFar' : 'salary.fig.gross'), now: row.figures.gross,
-        before: b?.gross ?? null, good: true},
-      {key: 'incomeTax', label: this.i18n.t('salary.fig.incomeTax'), now: row.figures.incomeTax,
-        before: b?.incomeTax ?? null, good: false},
-      {key: 'social', label: this.i18n.t('salary.fig.social'), now: row.figures.social, before: b?.social ?? null,
-        good: false},
-      {key: 'tfr', label: this.i18n.t('salary.fig.tfr'), now: row.figures.tfrToFund, before: b?.tfrToFund ?? null,
-        good: false}
-    ];
-    // the running year with an estimate on top: its net so far is a figure of its own
-    return running && row.estimate ? [{key: 'net', label: this.i18n.t('salary.fig.netSoFar'), now: row.figures.net,
-      before: b?.net ?? null, good: true}, ...rows] : rows;
+  /** the figures of a year as a sum: + gross, − what was withheld, = net; the TFR apart */
+  breakdownOf(f: YearFigures): PayBreakdown {
+    return payBreakdown(f);
   }
 
   checkOk(c: SalaryCheck): boolean {

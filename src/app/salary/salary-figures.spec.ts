@@ -1,4 +1,4 @@
-import {change, checkCounts, extras, raises, rolling, yearRows} from './salary-figures';
+import {breakdownSum, change, checkCounts, extras, payBreakdown, raises, rolling, yearRows} from './salary-figures';
 import {SalaryOverview} from './salary.service';
 import {samplePayslips as months, slip} from './sample-payslips.testing';
 
@@ -160,5 +160,39 @@ describe('salary figures', () => {
     expect(change(1737, 160).share).toBeNull();
     expect(change(4000, 1000).share).toBeNull();
     expect(change(900, 1000).share).toBeCloseTo(-0.1, 6);
+  });
+
+  it('a payslip as a sum: + gross, − what was withheld, ± what is left, = net to the cent; the TFR apart', () => {
+    // made-up odd figures: other deductions (a union fee of 12.00) and 0.50 of rounding added to the net
+    const m = slip(2026, 3, {gross: 2345.67, deductions: 669.89, net: 1676.28, incomeTax: 401.12, social: 215.5,
+      regionalTax: 31.4, municipalTax: 9.87, tfrToFund: 160.11, tfrToTreasury: 12.5, overtime: 120.3, bonus: 0});
+    const b = payBreakdown(m);
+    expect(b.gross).toBe(2345.67);
+    expect(b.ofWhich).toEqual([{key: 'overtime', amount: 120.3}]);
+    expect(b.deductions).toEqual([{key: 'incomeTax', amount: 401.12}, {key: 'social', amount: 215.5},
+      {key: 'localTax', amount: 41.27}, {key: 'other', amount: 12}]);
+    expect(b.adjustment).toBe(0.5);
+    expect(b.outside).toEqual([{key: 'tfrToFund', amount: 160.11}, {key: 'tfrToTreasury', amount: 12.5}]);
+    expect(breakdownSum(b)).toBe(1676.28);
+    expect(b.net).toBe(1676.28);
+  });
+
+  it('the lines add up to the net to the cent on every payslip and every year, also with no income tax on it', () => {
+    const all = months();
+    for (const m of all) {
+      expect(breakdownSum(payBreakdown(m))).toBe(Math.round(m.net * 100) / 100);
+    }
+    for (const row of yearRows(all)) {
+      expect(breakdownSum(payBreakdown(row.figures))).toBe(Math.round(row.figures.net * 100) / 100);
+    }
+    // the income tax not on the payslip: no amount, no sign; what was withheld is in the other deductions
+    const none = payBreakdown(slip(2026, 4, {gross: 1000, deductions: 300, net: 700, incomeTax: null, social: 92}));
+    expect(none.deductions).toEqual([{key: 'incomeTax', amount: null}, {key: 'social', amount: 92},
+      {key: 'other', amount: 208}]);
+    expect(breakdownSum(none)).toBe(700);
+    // more paid than gross less deductions (a refund of tax): a plus adjustment
+    const refund = payBreakdown(slip(2026, 7, {gross: 1000, deductions: 200, net: 850, incomeTax: 120, social: 80}));
+    expect(refund.adjustment).toBe(50);
+    expect(breakdownSum(refund)).toBe(850);
   });
 });

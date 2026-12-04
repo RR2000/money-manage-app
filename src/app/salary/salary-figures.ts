@@ -106,7 +106,7 @@ export function rolling(months: SalaryMonth[]): Rolling | null {
 
 // ---------------------------------------------------------------- calendar years
 
-export interface YearFigures {
+export interface YearFigures extends PaySums {
   net: number;
   gross: number;
   incomeTax: number;
@@ -141,8 +141,83 @@ export interface YearRow {
 }
 
 function figures(ms: SalaryMonth[]): YearFigures {
-  return {net: sum(ms.map(m => m.net)), gross: sum(ms.map(m => m.gross)), incomeTax: sum(ms.map(m => m.incomeTax)),
-    social: sum(ms.map(m => m.social)), tfrToFund: sum(ms.map(m => m.tfrToFund))};
+  const total = (f: (m: SalaryMonth) => number | null) => sum(ms.map(f));
+  return {net: total(m => m.net), gross: total(m => m.gross), deductions: total(m => m.deductions),
+    incomeTax: total(m => m.incomeTax), social: total(m => m.social), regionalTax: total(m => m.regionalTax),
+    municipalTax: total(m => m.municipalTax), tfrToFund: total(m => m.tfrToFund), tfrToTreasury: total(m => m.tfrToTreasury),
+    overtime: total(m => m.overtime), bonus: total(m => m.bonus), thirteenthPay: total(m => m.thirteenthPay)};
+}
+
+// ---------------------------------------------------------------- a payslip as a sum
+
+/** the figures of a payslip, or of the payslips of a year summed */
+export interface PaySums {
+  gross: number;
+  deductions: number;
+  net: number;
+  incomeTax: number | null;
+  social: number;
+  regionalTax: number;
+  municipalTax: number;
+  tfrToFund: number;
+  tfrToTreasury: number;
+  overtime: number;
+  bonus: number;
+  thirteenthPay: number;
+}
+
+export interface PayBreakdown {
+  /** what was earned, the plus */
+  gross: number;
+  /** parts of the gross said apart, not added again */
+  ofWhich: { key: 'overtime' | 'bonus' | 'thirteenth'; amount: number }[];
+  /** what was withheld, the minus, as positive amounts; null: not on the payslip (it is then in the other deductions) */
+  deductions: { key: 'incomeTax' | 'social' | 'localTax' | 'other'; amount: number | null }[];
+  /** what is left to reach the net (rounding, a balance carried over, an advance): + adds, − takes; 0 none */
+  adjustment: number;
+  net: number;
+  /** set aside for you but not paid with the salary: not in the sum */
+  outside: { key: 'tfrToFund' | 'tfrToTreasury'; amount: number }[];
+}
+
+const cents = (v: number) => Math.round(v * 100) / 100;
+
+/**
+ * A payslip as a sum that adds up to its net to the cent: + gross, − income tax, − contributions, − local taxes, − the
+ * other deductions of the payslip (its total deductions less those), ± what is still left, = net. The TFR apart.
+ */
+export function payBreakdown(p: PaySums): PayBreakdown {
+  const local = cents(p.regionalTax + p.municipalTax);
+  const known = cents((p.incomeTax ?? 0) + p.social + local);
+  const other = Math.max(0, cents(p.deductions - known));
+  const adjustment = cents(p.net - (p.gross - known - other));
+  const deductions: PayBreakdown['deductions'] = [{key: 'incomeTax', amount: p.incomeTax === null ? null : cents(p.incomeTax)},
+    {key: 'social', amount: cents(p.social)}];
+  if (local) {
+    deductions.push({key: 'localTax', amount: local});
+  }
+  if (other) {
+    deductions.push({key: 'other', amount: other});
+  }
+  const ofWhich: PayBreakdown['ofWhich'] = [];
+  for (const [key, amount] of [['overtime', p.overtime], ['bonus', p.bonus], ['thirteenth', p.thirteenthPay]] as const) {
+    if (Math.abs(amount) >= 0.005) {
+      ofWhich.push({key, amount: cents(amount)});
+    }
+  }
+  const outside: PayBreakdown['outside'] = [];
+  for (const [key, amount] of [['tfrToFund', p.tfrToFund], ['tfrToTreasury', p.tfrToTreasury]] as const) {
+    if (Math.abs(amount) >= 0.005) {
+      outside.push({key, amount: cents(amount)});
+    }
+  }
+  return {gross: cents(p.gross), ofWhich, deductions, adjustment: Math.abs(adjustment) < 0.005 ? 0 : adjustment,
+    net: cents(p.net), outside};
+}
+
+/** the lines of a breakdown summed with their signs: equal to its net */
+export function breakdownSum(b: PayBreakdown): number {
+  return cents(b.gross - b.deductions.reduce((s, d) => s + (d.amount ?? 0), 0) + b.adjustment);
 }
 
 function hasThirteenth(ms: SalaryMonth[]): boolean {
