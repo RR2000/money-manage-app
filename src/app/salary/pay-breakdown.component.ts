@@ -33,6 +33,8 @@ interface Row {
           @if (r.key === 'outside') {
             <div class="how"><dt>{{ 'salary.pb.outside.how' | t }}</dt><dd></dd></div>
           }
+        } @else if (r.kind === 'of') {
+          <div class="of"><dt>{{ r.label }} ({{ amount(r.amount ?? 0) }})</dt><dd></dd></div>
         } @else {
           <div [class]="r.kind">
             <dt>{{ r.label }}</dt>
@@ -50,16 +52,17 @@ interface Row {
     .pb > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: baseline;
       padding: 3px 0; min-width: 0; }
     dt { min-width: 0; overflow-wrap: anywhere; }
-    dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    dd > .d { display: block; font-size: .8rem; font-weight: 600; }
+    dd { margin: 0; display: grid; grid-template-columns: 1.2em minmax(6.6em, auto); justify-content: end;
+      text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    dd > .d { grid-column: 1 / -1; font-size: .8rem; font-weight: 600; }
+    dd:empty { display: none; }
     .grp { margin-top: 8px; }
     .grp:first-child { margin-top: 0; }
     .grp dt { font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
-    .sg { display: inline-block; width: 1.1em; text-align: left; font-weight: 700; }
+    .sg { text-align: left; font-weight: 700; }
     .plus .sg, .plus dd { color: var(--good); }
     .minus .sg, .minus dd { color: var(--bad); }
     .of dt { padding-left: 14px; color: var(--muted); font-size: .88rem; }
-    .of dd { color: var(--muted); font-size: .88rem; }
     .total { margin-top: 4px; padding-top: 6px !important; border-top: 2px solid var(--fg); font-weight: 700; }
     .out dt, .how dt { color: var(--muted); }
     .how dt { font-size: .82rem; }
@@ -89,7 +92,8 @@ export class PayBreakdownComponent {
       {key: 'earnings', label: t('salary.pb.earnings'), sign: '', amount: null, kind: 'of', before: null, good: false},
       {key: 'gross', label: t(this.soFar() ? 'salary.fig.grossSoFar' : 'salary.gross'), sign: '+', amount: b.gross,
         kind: 'plus', before: p?.gross ?? null, good: true},
-      ...b.ofWhich.map(o => ({key: 'of-' + o.key, label: this.i18n.t('salary.pb.ofWhich',
+      // a part that is the whole gross (the thirteenth month on its own payslip) says nothing
+      ...b.ofWhich.filter(o => Math.abs(o.amount - b.gross) >= 0.005).map(o => ({key: 'of-' + o.key, label: this.i18n.t('salary.pb.ofWhich',
         {what: t(o.key === 'thirteenth' ? 'salary.thirteenth' : o.key === 'overtime' ? 'salary.overtime' : 'salary.bonus')
           .toLocaleLowerCase(this.i18n.locale())}), sign: '' as const, amount: o.amount, kind: 'of' as const, before: null,
         good: false})),
