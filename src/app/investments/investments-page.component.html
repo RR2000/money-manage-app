@@ -45,20 +45,18 @@
       <div class="card-head">
         <h2>{{ 'inv.chart' | t }}</h2>
         <div class="controls">
-          <div class="ranges" role="group" [attr.aria-label]="'inv.chart.view' | t">
-            <button type="button" [attr.aria-pressed]="view() === 'total'" (click)="view.set('total')">{{ 'inv.chart.total' | t }}</button>
-            <button type="button" [attr.aria-pressed]="view() === 'each'" (click)="view.set('each')">{{ 'inv.chart.each' | t }}</button>
-          </div>
           <div class="ranges" role="group" [attr.aria-label]="'range.label' | t">
-            @for (r of ranges; track r.range) {
+            @for (r of ranges(); track r.range) {
               <button type="button" [attr.aria-pressed]="range() === r.range" (click)="range.set(r.range)">{{ r.label | t }}</button>
             }
           </div>
         </div>
       </div>
       @if (chart().enough) {
-        <app-chart [labels]="chart().labels" [series]="chart().series" [height]="260" [currency]="d.currency"
-                   [ariaLabel]="chart().aria"/>
+        <app-chart [labels]="chart().labels" [series]="chart().series" [layers]="chart().layers" [height]="chartHeight()"
+                   [currency]="d.currency" [ariaLabel]="chart().aria" [monthTicks]="true"
+                   [shareNote]="'inv.chart.shares' | t"/>
+        <p class="note"><app-icon name="info"/><span>{{ 'inv.chart.how' | t }}</span></p>
       } @else {
         <app-load-state state="empty" [emptyText]="'inv.chart.empty' | t"/>
       }

@@ -12,87 +12,55 @@
     <p class="error" role="alert">{{ 'account.syncError' | t }}</p>
   }
 
-  <div class="grid">
-    <section class="card" [attr.aria-label]="'home.netWorth' | t">
-      <div class="card-head">
-        <span class="label">{{ 'home.netWorth' | t }}</span>
-        <div class="tools">
-          <ng-container *ngTemplateOutlet="rangeChoice"/>
-          @if (state() === 'ready') {
-            <button #expandButton type="button" class="btn square" aria-haspopup="dialog" (click)="expand()"
-                    [attr.aria-label]="'home.expand' | t" [title]="'home.expand' | t"><app-icon name="expand"/></button>
-          }
-        </div>
+  <section class="card hero" [attr.aria-label]="'home.netWorth' | t">
+    <div class="card-head">
+      <span class="label">{{ 'home.netWorth' | t }}</span>
+      <div class="tools">
+        <ng-container *ngTemplateOutlet="rangeChoice"/>
+        @if (state() === 'ready') {
+          <button #expandButton type="button" class="btn square" aria-haspopup="dialog" (click)="expand()"
+                  [attr.aria-label]="'home.expand' | t" [title]="'home.expand' | t"><app-icon name="expand"/></button>
+        }
       </div>
-      <ng-container *ngTemplateOutlet="customChoice"/>
-      @if (state() === 'ready' && figure()) {
-        <ng-container *ngTemplateOutlet="netWorthView; context: {height: 220}"/>
-      } @else {
-        <app-load-state [state]="state()" shape="chart" [emptyText]="'home.noData' | t" (retry)="loadNetWorth()">
-          <a class="btn primary" routerLink="/import"><app-icon name="import"/>{{ 'nav.import' | t }}</a>
-          <app-sample-data (loaded)="reload()"/>
-        </app-load-state>
-      }
-    </section>
-
-    <section class="card" [attr.aria-label]="'home.todo' | t">
-      <h2>{{ 'home.todo' | t }}</h2>
-      @if (todoState() === 'ready') {
-        @if (todo().length) {
-          <ul class="todo">
-            @for (item of todo(); track item.title) {
-              <li [class]="item.kind">
-                <app-icon [name]="item.icon"/>
-                <div><span class="t">{{ item.title }}</span><div class="small">{{ item.text }}</div></div>
-                <div class="act"><a class="btn" [class.primary]="item.action.primary" [routerLink]="item.action.link">{{ item.action.label }}</a></div>
-              </li>
-            }
-          </ul>
-        } @else {
-          <p class="all-good" role="status"><app-icon name="ok"/><span>{{ 'home.todo.none' | t }}</span></p>
-        }
-      } @else {
-        <app-load-state [state]="todoState()" (retry)="retryTodo()"/>
-      }
-    </section>
-  </div>
-
-  @if (state() !== 'empty' && state() !== 'error') {
-    <div class="tiles" [attr.aria-busy]="state() === 'loading'" [attr.aria-describedby]="state() === 'ready' ? 'home-shares' : null">
-      @if (state() === 'ready') {
-        @for (tile of tiles(); track tile.label) {
-          @if (tile.link) {
-            <a class="tile link" [routerLink]="tile.link">
-              <span class="label">{{ tile.label }}</span>
-              <app-amount class="value" [value]="tile.value" [currency]="netWorth()!.currency" [decimals]="0"
-                          [signed]="!!tile.signed"/>
-              <span class="note">{{ tile.note }}</span>
-            </a>
-          } @else {
-            <div class="tile">
-              <span class="label">{{ tile.label }}</span>
-              <app-amount class="value" [value]="tile.value" [currency]="netWorth()!.currency" [decimals]="0"/>
-              <span class="note">{{ tile.note }}</span>
-            </div>
-          }
-        }
-      } @else {
-        @for (i of [1, 2, 3, 4]; track i) {
-          <div class="tile"><i class="skel"></i><i class="skel wide"></i><i class="skel"></i></div>
-        }
-      }
     </div>
-    @if (state() === 'ready') {
-      <p class="note" id="home-shares"><app-icon name="info"/><span>{{ 'home.share.how' | t }}</span></p>
+    <ng-container *ngTemplateOutlet="customChoice"/>
+    @if (state() === 'ready' && figure()) {
+      <ng-container *ngTemplateOutlet="netWorthView; context: {height: chartHeight(), more: true}"/>
+    } @else {
+      <app-load-state [state]="state()" shape="chart" [emptyText]="'home.noData' | t" (retry)="loadNetWorth()">
+        <a class="btn primary" routerLink="/import"><app-icon name="import"/>{{ 'nav.import' | t }}</a>
+        <app-sample-data (loaded)="reload()"/>
+      </app-load-state>
     }
-  }
+  </section>
 
-  <div class="grid">
+
+  <div class="row">
+  <section class="card" [attr.aria-label]="'home.todo' | t">
+    <h2>{{ 'home.todo' | t }}</h2>
+    @if (todoState() === 'ready') {
+      @if (todo().length) {
+        <ul class="todo">
+          @for (item of todo(); track item.title) {
+            <li [class]="item.kind">
+              <app-icon [name]="item.icon"/>
+              <div><span class="t">{{ item.title }}</span><div class="small">{{ item.text }}</div></div>
+              <div class="act"><a class="btn" [class.primary]="item.action.primary" [routerLink]="item.action.link">{{ item.action.label }}</a></div>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="all-good" role="status"><app-icon name="ok"/><span>{{ 'home.todo.none' | t }}</span></p>
+      }
+    } @else {
+      <app-load-state [state]="todoState()" (retry)="retryTodo()"/>
+    }
+  </section>
   <section class="card plan" aria-labelledby="home-plan">
     @if (planState() === 'ready' && plan(); as p) {
       <div class="card-head"><h2 id="home-plan">{{ 'home.plan.title' | t: {name: p.name} }}</h2>
         <a class="small" [routerLink]="['/plan', p.id]">{{ 'home.plan.open' | t }}</a></div>
-      <app-plan-tracking [tracking]="p.tracking" [height]="150" [table]="false"/>
+      <app-plan-tracking [tracking]="p.tracking" [showChart]="false"/>
     } @else {
       <div class="card-head"><h2 id="home-plan">{{ 'nav.plan' | t }}</h2></div>
       <app-load-state [state]="planState()" [emptyText]="'home.plan.none' | t" (retry)="loadPlan()">
@@ -197,22 +165,20 @@
 </ng-template>
 
 <!-- the figure with its change over the period, and the chart -->
-<ng-template #netWorthView let-height="height">
+<ng-template #netWorthView let-height="height" let-more="more">
   @if (figure(); as f) {
     <app-figure [value]="f.value" [currency]="netWorth()!.currency" [delta]="f.delta" [deltaShare]="f.share"
                 [period]="period()" [span]="span()" [decimals]="0"/>
   }
-  @if (latentText()) {
-    <p class="latent">{{ latentText() }}</p>
-    <p class="note"><app-icon name="info"/><span>{{ latentHow() }}</span></p>
-  }
   @if (excludedText()) {
+    <!-- a caveat on the figure itself: on sight, not behind the details -->
     <p class="note"><app-icon name="info"/><span>{{ excludedText() }}</span></p>
   }
   @if (withoutPropertyText()) {
     <p class="without">{{ withoutPropertyText() }}</p>
   }
   @if (chartState() === 'ready') {
+    <!-- property is most of it for many: one tap and the chart shows the part that moves -->
     @if (hasProperty()) {
       <label class="toggle">
         <input type="checkbox" [checked]="showProperty()" (change)="setShowProperty($any($event.target).checked)">
@@ -221,11 +187,43 @@
     }
     <app-chart [labels]="chart().labels" [series]="chart().series" [layers]="chart().layers" [height]="height"
                [currency]="netWorth()!.currency" [ariaLabel]="chart().aria" [monthTicks]="true"
-               [shareNote]="'home.chart.shares' | t" [stackTotal]="'home.chart.owned' | t"/>
+               [shareNote]="'home.chart.shares' | t" [restValues]="false"/>
+    <!-- with debts the solid line is under the top of the colours: said on sight -->
     @if (chart().debts) {
       <p class="note"><app-icon name="info"/><span>{{ (chart().withProperty ? 'home.chart.how' : 'home.chart.how.noProperty') | t }}</span></p>
     }
   } @else {
     <app-load-state [state]="chartState()" shape="chart" (retry)="loadNetWorth(true)"/>
+  }
+  @if (more) {
+    <!-- what the figure and the chart leave out, behind a tap: the parts with their counts, the taxes, the notes -->
+    <details class="more">
+      <summary>{{ 'home.more' | t }}</summary>
+      <div class="more-body">
+        @if (latentText()) {
+          <p class="latent">{{ latentText() }}</p>
+          <p class="note"><app-icon name="info"/><span>{{ latentHow() }}</span></p>
+        }
+        <div class="tiles" aria-describedby="home-shares">
+          @for (tile of tiles(); track tile.label) {
+            @if (tile.link) {
+              <a class="tile link" [routerLink]="tile.link">
+                <span class="label">{{ tile.label }}</span>
+                <app-amount class="value" [value]="tile.value" [currency]="netWorth()!.currency" [decimals]="0"
+                            [signed]="!!tile.signed"/>
+                <span class="note">{{ tile.note }}</span>
+              </a>
+            } @else {
+              <div class="tile">
+                <span class="label">{{ tile.label }}</span>
+                <app-amount class="value" [value]="tile.value" [currency]="netWorth()!.currency" [decimals]="0"/>
+                <span class="note">{{ tile.note }}</span>
+              </div>
+            }
+          }
+        </div>
+        <p class="note" id="home-shares"><app-icon name="info"/><span>{{ 'home.share.how' | t }}</span></p>
+      </div>
+    </details>
   }
 </ng-template>

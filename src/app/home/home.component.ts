@@ -17,6 +17,7 @@ import {PageHeaderComponent} from '../ui/page-header.component';
 import {LoadState, LoadStateComponent} from '../ui/load-state.component';
 import {FigureComponent} from '../ui/figure.component';
 import {AmountComponent} from '../ui/amount.component';
+import {pageChartHeight} from '../ui/chart-height';
 import {ChartComponent, ChartLayer, ChartSeries} from '../ui/chart.component';
 import {IconComponent, IconName} from '../ui/icon.component';
 import {SourceTagComponent} from '../ui/source-tag.component';
@@ -106,6 +107,8 @@ export class HomeComponent implements OnInit, OnDestroy {
   readonly expanded = signal(false);
   /** the height of the large chart, from the height of the window */
   readonly expandedHeight = signal(400);
+  /** the height of the chart on the page: the hero of the home, tall enough to read on a phone too */
+  readonly chartHeight = pageChartHeight();
   /** the real estate in the chart (it is large and slow: without it the other parts show); remembered on this browser */
   readonly showProperty = signal(readFlag(PROPERTY_KEY, true));
   private expandButton = viewChild<ElementRef<HTMLButtonElement>>('expandButton');

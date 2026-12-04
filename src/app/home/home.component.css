@@ -1,7 +1,14 @@
 .page { display: grid; gap: 16px; }
 app-page-header { margin-bottom: 0; }
 .error { margin: 0; }
-.grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+/* the net worth card on a row of its own, the hero; then the to do, the plan and the fixed costs side by side */
+.hero { gap: 12px; }
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; }
+.more { border-top: 1px solid var(--line); padding-top: 8px; }
+.more > summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: .9rem; padding: 6px 0;
+  width: fit-content; }
+.more-body { display: grid; gap: 10px; padding-top: 6px; }
+.toggle { font-size: .9rem; }
 .small { font-size: .85rem; }
 a.small { font-weight: 600; }
 .note { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: .82rem; color: var(--muted);
@@ -59,12 +66,6 @@ a.small { font-weight: 600; }
 /* the parts of the net worth */
 a.tile { color: var(--fg); text-decoration: none; }
 a.tile:hover { background: var(--surface-2); }
-.tile .skel { display: block; height: 12px; width: 50%; margin: 4px 0; border-radius: 6px;
-  background: linear-gradient(90deg, var(--surface-2), var(--line), var(--surface-2)); background-size: 200% 100%;
-  animation: sh 1.4s linear infinite; }
-.tile .skel.wide { height: 20px; width: 80%; }
-@keyframes sh { from { background-position: 200% 0; } to { background-position: -200% 0; } }
-@media (prefers-reduced-motion: reduce) { .tile .skel { animation: none; } }
 
 /* newest movements */
 .rows { list-style: none; margin: 0; padding: 0; }
@@ -81,9 +82,6 @@ a.tile:hover { background: var(--surface-2); }
 .aside { margin: 0; font-size: .88rem; color: var(--muted); }
 .aside b { color: var(--fg); font-variant-numeric: tabular-nums; }
 
-@media (max-width: 960px) {
-  .grid { grid-template-columns: minmax(0, 1fr); }
-}
 /* phone: the periods are easy to hit with a finger */
 @media (max-width: 839px) {
   .ranges button { min-height: 44px; min-width: 44px; }

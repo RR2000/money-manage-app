@@ -72,12 +72,16 @@ export interface Allocation {
   unassignedPercent: number;
 }
 
-/** end of a month (or today): worth, money put in (purchases minus sales), worth by ISIN */
+/**
+ * end of a month (or today): worth, money put in (purchases minus sales), worth by ISIN; `investedWithInflation`: the
+ * money put in, each euro grown with the prices from the month it went in (missing from an older server)
+ */
 export interface PortfolioPoint {
   date: string;
   value: number;
   invested: number;
   byIsin: Record<string, number>;
+  investedWithInflation?: number;
 }
 
 export interface Portfolio {
