@@ -46,7 +46,7 @@ export interface DefiPosition {
   returns: number;
 }
 
-/** POST /api/crypto/import */
+/** POST /api/crypto/import (on the import page) */
 export interface CryptoImportResult {
   dryRun: boolean;
   source: string;
@@ -172,8 +172,6 @@ export interface TokenGains {
   tokens: TokenGain[];
 }
 
-/** the exchanges whose files can be read */
-export const CRYPTO_SOURCES = ['REVOLUT', 'BINANCE'] as const;
 
 @Injectable({providedIn: 'root'})
 export class CryptoService {
@@ -181,14 +179,6 @@ export class CryptoService {
 
   overview(): Observable<CryptoOverview> {
     return this.http.get<CryptoOverview>('/api/crypto').pipe(timeout(CALL_TIMEOUT_MS));
-  }
-
-  importFile(file: File, source: string, dryRun: boolean): Observable<CryptoImportResult> {
-    const form = new FormData();
-    form.append('file', file);
-    form.append('source', source);
-    form.append('dryRun', String(dryRun));
-    return this.http.post<CryptoImportResult>('/api/crypto/import', form).pipe(timeout(120 * 1000));
   }
 
   wallets(): Observable<CryptoWallets> {

@@ -18,7 +18,4 @@
 .edit label { display: grid; gap: 4px; font-size: .85rem; font-weight: 600; }
 .edit input { padding: 7px 8px; width: 100%; max-width: 240px; min-height: 40px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.file { position: relative; }
-.file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.file:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
 .error-text { color: var(--bad); }

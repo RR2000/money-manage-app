@@ -1,5 +1,6 @@
 import {TestBed} from '@angular/core/testing';
 import {provideHttpClient} from '@angular/common/http';
+import {provideRouter} from '@angular/router';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {Instrument, InstrumentsComponent} from './instruments.component';
 import {I18nService} from '../i18n/i18n.service';
@@ -15,7 +16,7 @@ describe('InstrumentsComponent', () => {
 
   beforeEach(() => {
     localStorage.clear();
-    TestBed.configureTestingModule({providers: [provideHttpClient(), provideHttpClientTesting()]});
+    TestBed.configureTestingModule({providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()]});
     http = TestBed.inject(HttpTestingController);
   });
 
@@ -36,6 +37,13 @@ describe('InstrumentsComponent', () => {
     expect(el.textContent).toContain('Last price: 110.50 USD on 20 Nov 2026');
     expect(el.querySelector('.warning')?.textContent).toContain('quoted in USD');
     expect(el.textContent).toContain('requests left today: 20');
+  });
+
+  it('a CSV of prices is imported on the import page, with the security already chosen', () => {
+    const el: HTMLElement = open().nativeElement;
+    const link = Array.from(el.querySelectorAll('a.btn')).find(a => a.textContent?.includes('Import CSV prices'));
+    expect(link?.getAttribute('href')).toBe('/import?type=PRICES&isin=IE00B4L5Y983');
+    expect(el.querySelector('input[type=file]')).toBeNull();
   });
 
   it('is in Italian, with Italian numbers and dates, when the language is Italian', () => {

@@ -32,6 +32,7 @@ const EMPTY: Record<string, unknown> = {
   'GET /api/money-accounts/movements/latest': [],
   'POST /api/money-accounts/movements': {items: [], hasMore: false},
   'GET /api/banks/transactions/accounts': [],
+  'GET /api/imports/recent': [],
   'GET /api/categories': {categories: [], rules: [], uncategorized: 0},
   'GET /api/fixed-costs/suggestions': [],
   'GET /api/planned-expenses': {month: '2026-11', inflationRate: 2, indexLastMonth: null, items: [], monthlySetAside: 0,
