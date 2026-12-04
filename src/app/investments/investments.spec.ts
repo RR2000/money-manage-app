@@ -114,7 +114,7 @@ describe('Investments', () => {
     const fixture = open(data);
     const page = fixture.componentInstance;
     const chart = page.chart();
-    expect(chart.layers.map(l => [l.name, l.color])).toEqual([['ETF Mondo (esempio)', '--layer-1']]);
+    expect(chart.layers.map(l => [l.name, l.color])).toEqual([['ETF Mondo (esempio)', '--layer-3']]);
     expect(chart.layers[0].values).toEqual([1000, 1010, 2100]);
     expect(chart.series.map(s => [s.name, s.ink, s.dash])).toEqual([['Value', 'text', 0],
       ['Put in (purchases minus sales)', 'muted', 1], ['Put in, grown with prices', 'muted', 2]]);
@@ -159,7 +159,7 @@ describe('Investments', () => {
     fixture.detectChanges();
     expect(page.chart().labels).toEqual([ago(2), ago(0)]);
     expect(page.chart().layers[0].values).toEqual([1500, 2100]);
-    expect(page.chart().layers[0].color).toBe('--layer-1');
+    expect(page.chart().layers[0].color).toBe('--layer-3');
     expect(page.chart().series[0].values).toEqual([1500, 2100]);
   });
 

@@ -1,7 +1,9 @@
 import {PortfolioPoint, Position} from './investments.service';
 
 /** the colours of the layers, from the bottom; neighbours stay apart (see the --layer tokens in styles.scss) */
-const COLORS = ['--layer-1', '--layer-2', '--layer-3', '--layer-4', '--layer-5', '--layer-6'];
+// blue, teal and purple first (the colours of the home chart); green last: on a page of gains and losses a green
+// security would read as a gain
+const COLORS = ['--layer-3', '--layer-4', '--layer-6', '--layer-5', '--layer-1', '--layer-2'];
 
 /** a security of the stacked chart, or `isin` null: the others grouped (sold out, or beyond the colours) */
 export interface InvestmentLayer {
