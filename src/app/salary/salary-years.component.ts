@@ -47,7 +47,7 @@ import {SalaryText} from './salary-text';
               @if (y.row.kind === 'running' && y.row.estimate) {
                 <p class="small">{{ (y.prior?.thirteenth ? 'salary.year.estimateHow' : 'salary.year.estimateHow.no13') | t }}</p>
               }
-              <app-pay-breakdown [breakdown]="breakdownOf(y.row.figures)" [cents]="false"
+              <app-pay-breakdown [breakdown]="breakdownOf(y.row.figures)"
                                  [before]="y.row.before ? breakdownOf(y.row.before) : null" [soFar]="y.row.kind === 'running'"/>
               @if (y.cu) {
                 @if (y.cu.certificateId === null) {
@@ -144,11 +144,11 @@ export class SalaryYearsComponent {
     const span = row.firstMonth === row.lastMonth ? this.x.cap(name(row.firstMonth))
       : `${this.x.cap(name(row.firstMonth))}–${name(row.lastMonth)}`;
     if (row.kind === 'running') {
-      const text = this.i18n.t('salary.year.soFar', {span, count: row.months});
+      const text = this.i18n.t(row.months === 1 ? 'salary.year.soFar.one' : 'salary.year.soFar', {span, count: row.months});
       return row.before ? text + ' ' + this.i18n.t('salary.year.vsSame', {year: row.year - 1}) : text;
     }
     if (row.kind === 'partial') {
-      return this.i18n.t('salary.year.partialText', {span, count: row.months});
+      return this.i18n.t(row.months === 1 ? 'salary.year.partialText.one' : 'salary.year.partialText', {span, count: row.months});
     }
     if (row.before) {
       return this.i18n.t('salary.year.full', {year: row.year - 1});

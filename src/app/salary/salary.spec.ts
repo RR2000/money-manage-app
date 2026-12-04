@@ -143,14 +143,14 @@ describe('Salary page', () => {
       '2024 €20,800 net',
       '2023 partial €7,400 net']);
     expect(text(years[0])).toContain('January–November: 11 months of 12. Compared with the same months of 2025.');
-    expect(spaced(years[0])).toContain('Net so far = equals €21,600 ▲ +€2,080 · +10.7%');
+    expect(spaced(years[0])).toContain('Net so far = equals €21,600.00 ▲ +€2,080 · +10.7%');
     // the year as a sum: + gross, − what was withheld, = net; the TFR apart, out of the sum
     const lines = Array.from(years[1].querySelectorAll('app-pay-breakdown dl > div')).map(d => spaced(d));
     expect(lines[0]).toBe('Earnings (+)');
-    expect(lines[1]).toMatch(/^Gross pay \+ plus €29,200/);
+    expect(lines[1]).toMatch(/^Gross pay \+ plus €29,200.00/);
     expect(lines).toContain('Deductions (−)');
     expect(lines.find(l => l.startsWith('Income tax'))).toMatch(/^Income tax − minus €/);
-    expect(lines.find(l => l.startsWith('Net pay'))).toMatch(/^Net pay = equals €23,120/);
+    expect(lines.find(l => l.startsWith('Net pay'))).toMatch(/^Net pay = equals €23,120.00/);
     expect(lines.indexOf('Not in the net')).toBeGreaterThan(lines.findIndex(l => l.startsWith('Net pay')));
     expect(text(years[2])).toContain('Twelve months. Not compared: 2023 is not complete.');
     expect(text(years[3])).toContain('September–December: 4 months of 12, so it is not compared.');
