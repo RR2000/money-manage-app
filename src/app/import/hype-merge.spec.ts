@@ -72,15 +72,19 @@ describe('Merge a Hype statement', () => {
         {file: 'estratto.pdf', format: 'YEARLY', from: '2019-12-31', to: '2020-12-21', opening: 100, closing: 1000,
           totalIn: null, totalOut: null, movements: 3, sum: 900, ok: false, error: 'OVERLAPS'}],
       opening: {accountFirst: '2020-01-02', accountOpening: 100, fromFiles: 100, matches: true}});
-    listed.account = {...listed.account!, matched: 3, fresh: 2, ambiguous: 1};
+    listed.account = {...listed.account!, matched: 3, fresh: 2, ambiguous: 1,
+      ambiguousRows: [{line: 4, day: '2020-01-20', description: 'Bonifico in uscita', amount: -5, currency: 'EUR'}]};
     http.expectOne('/api/imports/hype/statements').flush(listed);
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
     const files = Array.from(el.querySelectorAll('.files li')).map(text);
     expect(files[0]).toContain('List of movements');
     expect(files[0]).toContain('6 movements');
-    expect(files[1]).toContain('not imported twice');
-    expect(text(el.querySelector('.good'))).toContain('the balance the account starts with');
-    expect(el.textContent).toContain('they are never added');
+    expect(files[1]).toContain('another file sent with it already has these days');
+    expect(el.querySelectorAll('.files li.skip').length).toBe(1);
+    expect(text(el.querySelector('.good'))).toContain('Opening balance checked');
+    expect(text(el.querySelector('details'))).toContain('they are not added');
+    expect(text(el.querySelector('details .rows'))).toContain('Bonifico in uscita');
+    expect(el.querySelector('button.add.primary')).not.toBeNull();
   });
 });

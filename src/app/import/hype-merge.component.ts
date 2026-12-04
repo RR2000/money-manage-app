@@ -91,8 +91,8 @@ const HYPE_TIMEOUT_MS = 2 * 60 * 1000;
         <div class="result">
           <ul class="files">
             @for (f of r.files; track $index) {
-              <li [class.bad]="!f.ok">
-                <app-icon [name]="f.ok ? 'ok' : 'warn'"/>
+              <li [class.bad]="!f.ok && f.error !== 'OVERLAPS'" [class.skip]="f.error === 'OVERLAPS'">
+                <app-icon [name]="f.ok ? 'ok' : f.error === 'OVERLAPS' ? 'info' : 'warn'"/>
                 <span>
                   @if (f.from && f.to && f.format === 'MOVEMENTS') {
                     {{ 'hype.fileList' | t: {from: i18n.date(f.from), to: i18n.date(f.to), count: f.movements,
@@ -104,6 +104,7 @@ const HYPE_TIMEOUT_MS = 2 * 60 * 1000;
                     {{ f.file }}
                   }
                   @if (!f.ok) { · {{ errorKey(f.error) | t }}}
+                  @if (f.from && f.to) {<span class="name">{{ f.file }}</span>}
                 </span>
               </li>
             }
@@ -114,7 +115,17 @@ const HYPE_TIMEOUT_MS = 2 * 60 * 1000;
               <p class="small">{{ 'merge.freshSpan' | t: {from: i18n.date(m.firstFresh), to: i18n.date(m.lastFresh!),
                 in: i18n.money(m.freshIn, 'EUR'), out: i18n.money(m.freshOut, 'EUR')} }}</p>
             }
-            @if (m.ambiguous && hasList(r)) {<p class="small">{{ 'hype.ambiguous' | t }}</p>}
+            @if (m.ambiguousRows.length) {
+              <details>
+                <summary>{{ 'merge.ambiguousList' | t: {count: m.ambiguous} }}</summary>
+                @if (hasList(r)) {<p class="small">{{ 'hype.ambiguous' | t }}</p>}
+                <ul class="rows">
+                  @for (x of m.ambiguousRows; track $index) {
+                    <li><span>{{ i18n.date(x.day) }} · {{ x.description }}</span><span>{{ i18n.money(x.amount, x.currency) }}</span></li>
+                  }
+                </ul>
+              </details>
+            }
             @if (r.opening; as o) {
               @if (o.matches) {
                 <p class="good"><app-icon name="ok"/><span>{{ 'hype.opening.ok' | t: {day: i18n.date(o.accountFirst),
@@ -134,7 +145,8 @@ const HYPE_TIMEOUT_MS = 2 * 60 * 1000;
               }
             }
             @if (r.dryRun && m.fresh) {
-              <button type="button" class="btn primary" (click)="write()" [disabled]="busy()">
+              <button type="button" class="btn add" [class.primary]="!r.opening || r.opening.matches" (click)="write()"
+                      [disabled]="busy()">
                 {{ (busy() ? 'common.wait' : 'merge.add') | t: {count: m.fresh} }}</button>
             }
           } @else {
@@ -153,7 +165,13 @@ const HYPE_TIMEOUT_MS = 2 * 60 * 1000;
     .field input[type=file] { max-width: 100%; }
     .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
     .alert { display: flex; gap: 6px; align-items: flex-start; margin: 0; color: var(--bad); font-weight: 600; }
-    .good { display: flex; gap: 6px; align-items: center; margin: 0; color: var(--good); font-weight: 600; }
+    .good { display: flex; gap: 6px; align-items: flex-start; margin: 0; color: var(--good); font-weight: 600; }
+    .add { margin-top: 8px; }
+    .name { display: block; color: var(--muted); font-size: .85rem; }
+    .rows { list-style: none; margin: 6px 0 0; padding: 0; font-size: .85rem; }
+    .rows li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 4px 0;
+      border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+    summary { cursor: pointer; padding: 12px 0; font-size: .9rem; font-weight: 600; }
     .status { display: flex; gap: 6px; align-items: center; margin: 8px 0 0; color: var(--good); font-weight: 600; }
     .status:empty { display: none; }
     .result { display: grid; gap: 8px; margin-top: 12px; min-width: 0; }
@@ -162,6 +180,7 @@ const HYPE_TIMEOUT_MS = 2 * 60 * 1000;
     .files li { display: flex; gap: 6px; align-items: flex-start; overflow-wrap: anywhere; }
     .files li app-icon { color: var(--good); }
     .files li.bad, .files li.bad app-icon { color: var(--bad); }
+    .files li.skip, .files li.skip app-icon { color: var(--muted); }
   `]
 })
 export class HypeMergeComponent {
