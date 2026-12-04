@@ -12,15 +12,27 @@ import {MergeResult} from './revolut-merge.component';
 /** POST /api/imports/hype/statements: one file read and checked */
 export interface HypeFile {
   file: string;
+  /** YEARLY statement or MOVEMENTS list */
+  format: 'YEARLY' | 'MOVEMENTS' | null;
   from: string | null;
   to: string | null;
   opening: number | null;
   closing: number | null;
+  totalIn: number | null;
+  totalOut: number | null;
   movements: number;
   sum: number | null;
   ok: boolean;
-  /** UNREADABLE, NO_MOVEMENTS, DOES_NOT_ADD_UP */
+  /** UNREADABLE, NO_MOVEMENTS, DOES_NOT_ADD_UP, OVERLAPS */
   error: string | null;
+}
+
+/** the balance the account starts with, against what a list's earlier movements make */
+export interface HypeOpening {
+  accountFirst: string;
+  accountOpening: number;
+  fromFiles: number;
+  matches: boolean;
 }
 
 export interface HypeResult {
@@ -28,6 +40,7 @@ export interface HypeResult {
   files: HypeFile[];
   filesOk: number;
   account: MergeResult | null;
+  opening: HypeOpening | null;
 }
 
 const NEW_ACCOUNT = '\u0000new';
@@ -81,7 +94,10 @@ const HYPE_TIMEOUT_MS = 2 * 60 * 1000;
               <li [class.bad]="!f.ok">
                 <app-icon [name]="f.ok ? 'ok' : 'warn'"/>
                 <span>
-                  @if (f.from && f.to) {
+                  @if (f.from && f.to && f.format === 'MOVEMENTS') {
+                    {{ 'hype.fileList' | t: {from: i18n.date(f.from), to: i18n.date(f.to), count: f.movements,
+                      in: money(f.totalIn), out: money(f.totalOut)} }}
+                  } @else if (f.from && f.to) {
                     {{ 'hype.file' | t: {from: i18n.date(f.from), to: i18n.date(f.to), count: f.movements,
                       opening: money(f.opening), closing: money(f.closing)} }}
                   } @else {
@@ -97,6 +113,16 @@ const HYPE_TIMEOUT_MS = 2 * 60 * 1000;
             @if (m.fresh && m.firstFresh) {
               <p class="small">{{ 'merge.freshSpan' | t: {from: i18n.date(m.firstFresh), to: i18n.date(m.lastFresh!),
                 in: i18n.money(m.freshIn, 'EUR'), out: i18n.money(m.freshOut, 'EUR')} }}</p>
+            }
+            @if (m.ambiguous && hasList(r)) {<p class="small">{{ 'hype.ambiguous' | t }}</p>}
+            @if (r.opening; as o) {
+              @if (o.matches) {
+                <p class="good"><app-icon name="ok"/><span>{{ 'hype.opening.ok' | t: {day: i18n.date(o.accountFirst),
+                  balance: i18n.money(o.accountOpening, 'EUR')} }}</span></p>
+              } @else {
+                <p class="alert"><app-icon name="warn"/><span>{{ 'hype.opening.bad' | t: {day: i18n.date(o.accountFirst),
+                  fromFiles: i18n.money(o.fromFiles, 'EUR'), balance: i18n.money(o.accountOpening, 'EUR')} }}</span></p>
+              }
             }
             @if (!r.dryRun && m.balanceDays) {
               @if (m.balanceMismatches) {
@@ -165,6 +191,11 @@ export class HypeMergeComponent {
 
   money(value: number | null): string {
     return value == null ? '-' : this.i18n.money(value, 'EUR');
+  }
+
+  /** a list of movements among the files taken: its rows in the account's period are never added */
+  hasList(r: HypeResult): boolean {
+    return r.files.some(f => f.ok && f.format === 'MOVEMENTS');
   }
 
   errorKey(code: string | null): MessageKey {
