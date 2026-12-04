@@ -3,10 +3,6 @@ import {HttpClient} from '@angular/common/http';
 import {Observable, timeout} from 'rxjs';
 import {CALL_TIMEOUT_MS} from '../accounts/accounts.service';
 
-export const SALARY_MAX_FILES = 60;
-/** all the files of one import together: the server takes requests of 20 MB at most */
-export const SALARY_MAX_BYTES = 19 * 1024 * 1024;
-const IMPORT_TIMEOUT_MS = 3 * 60 * 1000;
 
 /**
  * what happens to a file: NEW (added, or to be added), THERE (already there, or earlier in the same batch), DIFFERENT
@@ -26,7 +22,7 @@ export interface SalaryFile {
   problems: string[];
 }
 
-/** POST /api/salary/import */
+/** POST /api/salary/import (on the import page) */
 export interface SalaryImport {
   dryRun: boolean;
   files: SalaryFile[];
@@ -134,13 +130,6 @@ export class SalaryService {
 
   overview(): Observable<SalaryOverview> {
     return this.http.get<SalaryOverview>('/api/salary').pipe(timeout(CALL_TIMEOUT_MS));
-  }
-
-  importFiles(files: File[], dryRun: boolean): Observable<SalaryImport> {
-    const form = new FormData();
-    files.forEach(f => form.append('files', f, f.name));
-    form.append('dryRun', String(dryRun));
-    return this.http.post<SalaryImport>('/api/salary/import', form).pipe(timeout(IMPORT_TIMEOUT_MS));
   }
 
   deletePayslip(id: number): Observable<void> {

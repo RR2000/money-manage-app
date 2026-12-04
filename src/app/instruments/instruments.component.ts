@@ -1,5 +1,6 @@
 import {Component, EventEmitter, inject, OnInit, Output, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
+import {RouterLink} from '@angular/router';
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {I18nService} from '../i18n/i18n.service';
 import {apiErrorText} from '../i18n/api-errors';
@@ -46,11 +47,12 @@ const SOURCES = ['alphavantage', 'yahoo', 'csv', 'esempio', 'nessuna'];
 
 /**
  * The investments page: for every ISIN its prices' source, symbol and currency (flagged when it is not the one of the
- * investments: never converted), with the symbol to correct by hand after a preview, and a CSV of prices to import.
+ * investments: never converted), with the symbol to correct by hand after a preview, and the way to the import page
+ * for a CSV of its prices.
  */
 @Component({
   selector: 'app-instruments',
-  imports: [FormsModule, TPipe, NumPipe, LoadStateComponent, IconComponent],
+  imports: [FormsModule, RouterLink, TPipe, NumPipe, LoadStateComponent, IconComponent],
   templateUrl: './instruments.component.html',
   styleUrl: './instruments.component.css'
 })
@@ -137,31 +139,6 @@ export class InstrumentsComponent implements OnInit {
         this.changed.emit();
       },
       error: (err: HttpErrorResponse) => this.failed(isin, err)
-    });
-  }
-
-  importCsv(isin: string, input: HTMLInputElement): void {
-    const file = input.files?.[0];
-    if (!file) {
-      return;
-    }
-    this.busy.set(true);
-    this.message.set(null);
-    file.text().then(text => {
-      this.http.post<{ imported: number }>(`/api/instruments/${encodeURIComponent(isin)}/prices`, text,
-        {headers: {'Content-Type': 'text/csv'}}).subscribe({
-        next: r => {
-          this.busy.set(false);
-          input.value = '';
-          this.message.set({isin, text: this.i18n.t('instruments.imported', {count: r.imported}), error: false});
-          this.load();
-          this.changed.emit();
-        },
-        error: (err: HttpErrorResponse) => {
-          input.value = '';
-          this.failed(isin, err);
-        }
-      });
     });
   }
 
