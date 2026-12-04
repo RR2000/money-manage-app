@@ -4,7 +4,8 @@ import {Observable, timeout} from 'rxjs';
 import {CALL_TIMEOUT_MS} from '../accounts/accounts.service';
 
 export const SALARY_MAX_FILES = 60;
-export const SALARY_MAX_BYTES = 40 * 1024 * 1024;
+/** all the files of one import together: the server takes requests of 20 MB at most */
+export const SALARY_MAX_BYTES = 19 * 1024 * 1024;
 const IMPORT_TIMEOUT_MS = 3 * 60 * 1000;
 
 /**
