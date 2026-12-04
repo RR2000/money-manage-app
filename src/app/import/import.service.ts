@@ -113,6 +113,12 @@ export class ImportService {
         form.append('dryRun', String(dryRun));
         return this.http.post('/api/salary/import', form);
       }
+      case 'PENSION_FUND_STATEMENT': {
+        const form = new FormData();
+        req.files.forEach(f => form.append('files', f, f.name));
+        form.append('dryRun', String(dryRun));
+        return this.http.post('/api/pension-funds/statements', form);
+      }
       case 'PRICES':
         return this.csv(file, csv => this.http.post(`/api/instruments/${encodeURIComponent(req.isin ?? '')}/prices`, csv,
           {headers: CSV, params: {dryRun}}));

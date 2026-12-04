@@ -190,3 +190,19 @@ export interface PricesPreview {
   /** imported prices in that span that the import would replace */
   replaced: number;
 }
+
+/**
+ * POST /api/pension-funds/statements: per file its year, day, status (NEW, THERE, DIFFERENT, OTHER_FUND,
+ * NOT_ADDING_UP, UNREADABLE) and value; the fund they go to (a new one named after the statement when there is none)
+ */
+export interface PensionStatementsImport {
+  dryRun: boolean;
+  fundId: number | null;
+  fund: string | null;
+  newFund: boolean;
+  files: {name: string; year: number | null; day: string | null; status: string; value: number | null;
+    tfrInYear: number | null; movements: number; movementsAdded: number; movementsThere: number; problems: string[]}[];
+  statementsAdded: number;
+  movementsAdded: number;
+  movementsThere: number;
+}

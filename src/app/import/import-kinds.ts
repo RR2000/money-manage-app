@@ -3,17 +3,23 @@ import {MessageKey} from '../i18n/messages.en';
 /** the files the backend recognises (GET /api/imports/kinds, in the order of its menu) */
 export type ImportKind = 'REVOLUT' | 'REVOLUT_SAVINGS' | 'REVOLUT_CRYPTO' | 'BINANCE' | 'DEGIRO_TRANSACTIONS'
   | 'DEGIRO_PORTFOLIO' | 'DEGIRO_CASH' | 'UNICREDIT' | 'INTESA_XLSX' | 'INTESA_PDF' | 'HYPE_YEARLY' | 'HYPE_LIST'
-  | 'PAYSLIP' | 'TAX_CERTIFICATE' | 'PRICES';
+  | 'PAYSLIP' | 'TAX_CERTIFICATE' | 'PENSION_FUND_STATEMENT' | 'PRICES';
 
 export const KINDS: readonly ImportKind[] = ['REVOLUT', 'REVOLUT_SAVINGS', 'REVOLUT_CRYPTO', 'BINANCE',
   'DEGIRO_TRANSACTIONS', 'DEGIRO_PORTFOLIO', 'DEGIRO_CASH', 'UNICREDIT', 'INTESA_XLSX', 'INTESA_PDF', 'HYPE_YEARLY',
-  'HYPE_LIST', 'PAYSLIP', 'TAX_CERTIFICATE', 'PRICES'];
+  'HYPE_LIST', 'PAYSLIP', 'TAX_CERTIFICATE', 'PENSION_FUND_STATEMENT', 'PRICES'];
 
-/** what the counts of a file are: movements of an account, trades at the broker, crypto rows, payslips, prices */
-export type ImportUnit = 'movements' | 'trades' | 'crypto' | 'salary' | 'prices' | 'none';
+/**
+ * what the counts of a file are: movements of an account, trades at the broker, crypto rows, payslips, yearly
+ * statements of a pension fund, prices
+ */
+export type ImportUnit = 'movements' | 'trades' | 'crypto' | 'salary' | 'pension' | 'prices' | 'none';
 
-/** the files that one request takes together: the Hype overlap check and the Intesa quarters need all of them */
-export type ImportFamily = 'HYPE' | 'INTESA' | 'SALARY';
+/**
+ * the files that one request takes together: the Hype overlap check and the Intesa quarters need all of them; the
+ * statements of a pension fund go to the fund of the first one
+ */
+export type ImportFamily = 'HYPE' | 'INTESA' | 'SALARY' | 'PENSION';
 
 interface KindMeta {
   /** choose: the user picks the account; fixed: the importer does; none: no account */
@@ -45,6 +51,7 @@ const META: Record<ImportKind, KindMeta> = {
   HYPE_LIST: {account: 'choose', unit: 'movements', family: 'HYPE', words: ['hype'], newName: 'Hype'},
   PAYSLIP: {account: 'none', unit: 'salary', family: 'SALARY'},
   TAX_CERTIFICATE: {account: 'none', unit: 'salary', family: 'SALARY'},
+  PENSION_FUND_STATEMENT: {account: 'none', unit: 'pension', family: 'PENSION'},
   PRICES: {account: 'none', unit: 'prices'}
 };
 
@@ -65,12 +72,13 @@ export function kindLabel(kind: ImportKind): MessageKey {
  * file. HYPE takes both Hype files (one endpoint), CRYPTO both exchanges (the row then says which one).
  */
 export type ImportMode = 'AUTO' | 'REVOLUT' | 'REVOLUT_SAVINGS' | 'HYPE' | 'INTESA_PDF' | 'INTESA_XLSX' | 'UNICREDIT'
-  | 'DEGIRO_TRANSACTIONS' | 'DEGIRO_PORTFOLIO' | 'DEGIRO_CASH' | 'PRICES' | 'PAYSLIP' | 'TAX_CERTIFICATE' | 'CRYPTO';
+  | 'DEGIRO_TRANSACTIONS' | 'DEGIRO_PORTFOLIO' | 'DEGIRO_CASH' | 'PRICES' | 'PAYSLIP' | 'TAX_CERTIFICATE'
+  | 'PENSION_FUND_STATEMENT' | 'CRYPTO';
 
 export const MODE_GROUPS: readonly { label: MessageKey; modes: ImportMode[] }[] = [
   {label: 'import.group.bank', modes: ['REVOLUT', 'REVOLUT_SAVINGS', 'HYPE', 'INTESA_PDF', 'INTESA_XLSX', 'UNICREDIT']},
   {label: 'import.group.investments', modes: ['DEGIRO_TRANSACTIONS', 'DEGIRO_PORTFOLIO', 'DEGIRO_CASH', 'PRICES']},
-  {label: 'import.group.salary', modes: ['PAYSLIP', 'TAX_CERTIFICATE']},
+  {label: 'import.group.salary', modes: ['PAYSLIP', 'TAX_CERTIFICATE', 'PENSION_FUND_STATEMENT']},
   {label: 'import.group.crypto', modes: ['CRYPTO']}
 ];
 
