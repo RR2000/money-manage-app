@@ -7,17 +7,29 @@ import {PageHeaderComponent} from '../ui/page-header.component';
 import {LoadState, LoadStateComponent} from '../ui/load-state.component';
 import {IconComponent} from '../ui/icon.component';
 import {ChartComponent, ChartSeries} from '../ui/chart.component';
+import {SalaryYearsComponent} from './salary-years.component';
+import {SalaryText} from './salary-text';
 import {PensionFund, PensionService} from '../assets/pension.service';
-import {PensionEstimate, SalaryCheck, SalaryMonth, SalaryOverview, SalaryService} from './salary.service';
+import {
+  PensionEstimate, SalaryMonth, SalaryOverview, SalaryService
+} from './salary.service';
+import {
+  checkCounts, extras, PayBreakdown, payBreakdown, PayChange, period, raises, regularMonths, rolling, SalaryChecks,
+  SalaryWindow
+} from './salary-figures';
+import {PayBreakdownComponent} from './pay-breakdown.component';
 
 /**
- * /salary: the payslips month by month (gross, net, what was withheld, the TFR) with the bank credit of each pay day,
- * the years added up and checked against the yearly certificate (CU), and a pension fund's estimate rebuilt from the
- * TFR the payslips paid in. The PDFs are imported on the import page.
+ * /salary: what a month pays now and the last twelve months against the twelve before, how many payslips the bank and
+ * the yearly certificates (CU) confirm, the monthly net and gross with the thirteenth month apart, the raises of the
+ * monthly pay, the calendar years (whole ones against the year before, the running one against the same months and to
+ * its end), the payslips month by month with the bank credit of each pay day, and a pension fund's estimate rebuilt
+ * from the TFR the payslips paid in. The PDFs are imported on the import page.
  */
 @Component({
   selector: 'app-salary-page',
-  imports: [RouterLink, TPipe, PageHeaderComponent, LoadStateComponent, IconComponent, ChartComponent],
+  imports: [RouterLink, TPipe, PageHeaderComponent, LoadStateComponent, IconComponent, ChartComponent, SalaryYearsComponent,
+    PayBreakdownComponent],
   template: `
     <div class="page">
       <app-page-header [title]="'salary.title' | t" [subtitle]="'salary.subtitle' | t">
@@ -27,72 +39,104 @@ import {PensionEstimate, SalaryCheck, SalaryMonth, SalaryOverview, SalaryService
         @if (latest(); as l) {
           <section class="tiles" [attr.aria-label]="'salary.totals' | t">
             <div class="tile"><span class="label">{{ 'salary.lastNet' | t: {month: i18n.month(period(l))} }}</span>
-              <strong>{{ money(l.net) }}</strong></div>
-            <div class="tile"><span class="label">{{ 'salary.lastGross' | t }}</span><strong>{{ money(l.gross) }}</strong></div>
-            @if (thisYear(); as y) {
-              <div class="tile"><span class="label">{{ 'salary.yearNet' | t: {year: y.year} }}</span>
-                <strong>{{ money(y.net) }}</strong></div>
+              <strong>{{ x.whole(l.net) }}</strong>
+              <span class="note">{{ grossText(l) }}</span>
+              @if (thirteenthOf(l); as t) {<span class="note">{{ 'salary.lastNet.thirteenth' | t: {net: x.whole(t.net)} }}</span>}
+              <span class="note check" [class.bad]="!l.bank || bankBad(l)">
+                <app-icon [name]="l.bank && !bankBad(l) ? 'ok' : 'warn'"/><span>{{ bankShort(l) }}</span></span></div>
+            @if (rolling(); as r) {
+              <div class="tile"><span class="label">{{ (r.last.months === 12 ? 'salary.avg' : 'salary.avg.short') | t: {count: r.last.months} }}</span>
+                <strong>{{ x.whole(r.last.netPerMonth) }}</strong>
+                <span class="note">{{ avgText(r.last) }}</span></div>
+              <div class="tile"><span class="label">{{ 'salary.vsYear' | t }}</span>
+                @if (r.before; as b) {
+                  <strong [class]="x.tone(r.last.netPerMonth - b.netPerMonth, true)"><span aria-hidden="true">{{ x.arrow(r.last.netPerMonth - b.netPerMonth) }} </span>{{ 'salary.vsYear.value' | t: {diff: x.signedWhole(r.last.netPerMonth - b.netPerMonth)} }}</strong>
+                  <span class="note">{{ 'salary.vsYear.note' | t: {share: x.share(r.last.netPerMonth, b.netPerMonth), before: x.whole(b.netPerMonth),
+                    from: x.monthYear(b.from), to: x.monthYear(b.to), gross: x.share(r.last.grossPerMonth, b.grossPerMonth)} }}</span>
+                } @else {
+                  <strong>–</strong><span class="note">{{ 'salary.vsYear.none' | t }}</span>
+                }
+              </div>
             }
-            <div class="tile"><span class="label">{{ 'salary.tfrToFundAll' | t }}</span><strong>{{ money(d.tfrToFund) }}</strong></div>
+            @if (checks(); as c) {
+              <div class="tile"><span class="label">{{ 'salary.checks' | t }}</span>
+                <strong [class.bad]="toLook(c) > 0">{{ toLook(c) ? ((toLook(c) === 1 ? 'salary.checks.bad.one' : 'salary.checks.bad') | t: {count: toLook(c)}) : ('salary.checks.ok' | t) }}</strong>
+                <span class="note check" [class.bad]="c.bankFound < c.bankTotal"><app-icon [name]="c.bankFound < c.bankTotal ? 'warn' : 'ok'"/>
+                  <span>{{ 'salary.checks.bank' | t: {found: c.bankFound, total: c.bankTotal} }}</span></span>
+                <span class="note check" [class.bad]="c.cuOk < c.cuTotal"><app-icon [name]="c.cuTotal === 0 ? 'info' : c.cuOk < c.cuTotal ? 'warn' : 'ok'"/>
+                  <span>{{ (c.cuTotal ? 'salary.checks.cu' : 'salary.checks.noCu') | t: {ok: c.cuOk, total: c.cuTotal} }}</span></span>
+                @if (c.cuMissing.length) {
+                  <span class="note check bad"><app-icon name="warn"/><span>{{ 'salary.checks.cuMissing' | t: {years: c.cuMissing.join(', ')} }}</span></span>
+                }</div>
+            }
           </section>
         }
         @if (chart().labels.length > 1) {
-          <section class="card" [attr.aria-label]="'salary.chart' | t">
-            <h2>{{ 'salary.chart' | t }}</h2>
-            <app-chart [labels]="chart().labels" [series]="chart().series" [ariaLabel]="'salary.chart' | t"/>
+          <section class="card" aria-labelledby="salary-chart">
+            <h2 id="salary-chart">{{ 'salary.chart' | t }}</h2>
+            <app-chart [labels]="chart().labels" [series]="chart().series" [ariaLabel]="chart().aria"/>
+            @if (chart().thirteenth) {<p class="small">{{ 'salary.chart.note' | t }}</p>}
           </section>
         }
 
-        <section class="card" aria-labelledby="salary-years">
-          <h2 id="salary-years">{{ 'salary.years' | t }}</h2>
-          <ul class="years">
-            @for (y of yearsNewest(); track y.year) {
-              <li>
-                <div class="row"><b>{{ y.year }}</b>
-                  <span class="small">{{ (y.payslips === 1 ? 'salary.year.count.one' : 'salary.year.count') | t: {count: y.payslips} }}</span></div>
-                <p class="figures">{{ 'salary.year.figures' | t: {gross: money(y.gross), net: money(y.net),
-                  tax: money(y.incomeTax), social: money(y.social), tfr: money(y.tfrToFund)} }}</p>
-                @if (y.certificateId === null) {
-                  <p class="small">{{ 'salary.cu.none' | t }}</p>
-                } @else {
-                  <ul class="checks">
-                    @for (c of y.checks; track c.name) {
-                      <li [class.bad]="!checkOk(c)">
-                        <app-icon [name]="checkOk(c) ? 'ok' : 'warn'"/>
-                        <span>{{ checkKey(c) | t }}: {{ 'salary.cu.figures' | t: {payslips: maybe(c.payslips), cu: maybe(c.certificate)} }}
-                          @if (!checkOk(c) && c.difference !== null) { · {{ 'salary.cu.diff' | t: {diff: signed(c.difference)} }}}</span>
-                      </li>
-                    }
-                  </ul>
-                }
-              </li>
+        @if (raises(); as rs) {
+          <section class="card" aria-labelledby="salary-raises">
+            <h2 id="salary-raises">{{ 'salary.raises' | t }}</h2>
+            <p class="small">{{ 'salary.raises.text' | t }}</p>
+            @if (rs.overall; as o) {
+              <p class="overall">{{ 'salary.raises.overall' | t: {month: i18n.month(rs.start.from), pay: x.signedWhole(o.pay), share: x.pct(o.payShare),
+                net: o.net === null ? '–' : x.signedWhole(o.net), netShare: o.netShare === null ? '–' : x.pct(o.netShare)} }}</p>
+              @if (o.between !== null && Math.abs(o.between) >= 5) {
+                <p class="small">{{ 'salary.raises.drift' | t: {net: x.signedWhole(o.between)} }}</p>
+              }
             }
-          </ul>
-        </section>
+            <ul class="raises">
+              @if (rs.pending; as n) {
+                <li>
+                  <b class="when">{{ x.cap(i18n.month(n.from)) }}</b>
+                  <span>{{ 'salary.raises.pending' | t: {pay: x.whole(n.basePay), diff: x.signedWhole(n.pay)} }}</span>
+                </li>
+              }
+              @for (c of rs.changes; track c.from) {
+                <li>
+                  <b class="when">{{ x.cap(i18n.month(c.from)) }}</b>
+                  <span>{{ 'salary.raises.pay' | t: {before: x.whole(c.before.basePay), after: x.whole(c.after.basePay)} }}
+                    <span class="d" [class]="x.tone(c.pay, true)"><span aria-hidden="true">{{ x.arrow(c.pay) }} </span>{{ x.signedWhole(c.pay) }} · {{ x.pct(c.pay / c.before.basePay) }}</span></span>
+                  @if (c.net !== null) {
+                    <span>{{ 'salary.raises.net' | t: {before: x.whole(c.netBefore!), after: x.whole(c.netAfter!)} }}
+                      <span class="d" [class]="x.tone(c.net, true)"><span aria-hidden="true">{{ x.arrow(c.net) }} </span>{{ x.signedWhole(c.net) }}</span></span>
+                    <span class="small">{{ whereText(c) }}</span>
+                  }
+                  @if (c.between.length) {
+                    <span class="small">{{ 'salary.raises.between' | t: {months: monthList(c.between)} }}</span>
+                  }
+                </li>
+              }
+              <li class="start">
+                <b class="when">{{ x.cap(i18n.month(rs.start.from)) }}</b>
+                <span>{{ (rs.changes.length ? 'salary.raises.start' : 'salary.raises.none') | t: {pay: x.whole(rs.start.basePay)} }}</span>
+              </li>
+            </ul>
+          </section>
+        }
+
+        <app-salary-years [data]="d"/>
 
         <section class="card" aria-labelledby="salary-months">
           <h2 id="salary-months">{{ 'salary.months' | t }}</h2>
           <ul class="months">
-            @for (m of monthsNewest(); track m.id) {
+            @for (m of monthsShown(); track m.id) {
               <li>
                 <details>
                   <summary>
-                    <span class="what"><b>{{ i18n.month(period(m)) }}</b>@if (m.thirteenth) { · {{ 'salary.thirteenth' | t }}}</span>
+                    <span class="what"><b>{{ x.cap(i18n.month(period(m))) }}</b>@if (m.thirteenth) { · {{ 'salary.thirteenth' | t }}}</span>
                     <span class="net">{{ money(m.net) }}</span>
                     <span class="bank" [class.bad]="bankBad(m)">
                       <app-icon [name]="m.bank ? (bankBad(m) ? 'warn' : 'ok') : 'info'"/>{{ bankText(m) }}</span>
                     <app-icon class="chev" name="chevronRight"/>
                   </summary>
-                  <dl>
-                    <div><dt>{{ 'salary.gross' | t }}</dt><dd>{{ money(m.gross) }}</dd></div>
-                    <div><dt>{{ 'salary.incomeTax' | t }}</dt><dd>{{ maybe(m.incomeTax) }}</dd></div>
-                    <div><dt>{{ 'salary.social' | t }}</dt><dd>{{ money(m.social) }}</dd></div>
-                    <div><dt>{{ 'salary.localTax' | t }}</dt><dd>{{ money(m.regionalTax + m.municipalTax) }}</dd></div>
-                    @if (m.overtime) {<div><dt>{{ 'salary.overtime' | t }}</dt><dd>{{ money(m.overtime) }}</dd></div>}
-                    @if (m.bonus) {<div><dt>{{ 'salary.bonus' | t }}</dt><dd>{{ money(m.bonus) }}</dd></div>}
-                    @if (m.thirteenthPay) {<div><dt>{{ 'salary.thirteenth' | t }}</dt><dd>{{ money(m.thirteenthPay) }}</dd></div>}
-                    @if (m.tfrToFund) {<div><dt>{{ 'salary.tfrToFund' | t }}</dt><dd>{{ money(m.tfrToFund) }}</dd></div>}
-                    @if (m.tfrToTreasury) {<div><dt>{{ 'salary.tfrToTreasury' | t }}</dt><dd>{{ money(m.tfrToTreasury) }}</dd></div>}
+                  <app-pay-breakdown [breakdown]="breakdownOf(m)"/>
+                  <dl class="facts">
                     @if (m.payDay) {<div><dt>{{ 'salary.payDay' | t }}</dt><dd>{{ i18n.date(m.payDay) }}</dd></div>}
                     <div><dt>{{ 'salary.employer' | t }}</dt><dd class="text">{{ m.employer }}</dd></div>
                   </dl>
@@ -100,15 +144,22 @@ import {PensionEstimate, SalaryCheck, SalaryMonth, SalaryOverview, SalaryService
               </li>
             }
           </ul>
+          @if (monthsShown().length < monthsNewest().length) {
+            <button type="button" class="btn more" (click)="allMonths.set(true)">
+              {{ 'salary.months.all' | t: {count: monthsNewest().length} }}</button>
+          }
         </section>
       } @else {
         <section class="card"><app-load-state [state]="state()" [emptyText]="'salary.empty' | t" (retry)="load()"/></section>
       }
 
-      @if (funds().length && data()?.months?.length) {
+      @if ((funds().length || (data()?.tfrToFund ?? 0) > 0) && data()?.months?.length) {
         <section class="card" aria-labelledby="salary-pension">
           <h2 id="salary-pension">{{ 'salary.pension' | t }}</h2>
-          <p class="small">{{ 'salary.pension.text' | t }}</p>
+          @if ((data()?.tfrToFund ?? 0) > 0) {
+            <p class="tfr">{{ 'salary.tfr.total' | t: {total: x.whole(data()!.tfrToFund), year: x.whole(tfrLastYear())} }}</p>
+          }
+          @if (funds().length) {<p class="small">{{ 'salary.pension.text' | t }}</p>}
           <ul class="funds">
             @for (f of funds(); track f.id) {
               <li>
@@ -143,19 +194,35 @@ import {PensionEstimate, SalaryCheck, SalaryMonth, SalaryOverview, SalaryService
     </div>`,
   styles: [`
     .page { display: grid; gap: 16px; min-width: 0; }
-    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-    .tile { display: grid; gap: 4px; padding: 12px 14px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
+    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+    .tile { display: grid; gap: 4px; align-content: start; padding: 12px 14px; border-radius: 10px; background: var(--surface);
+      border: 1px solid var(--line); min-width: 0; }
     .tile .label { color: var(--muted); font-size: .84rem; }
-    .small, .figures { margin: 4px 0 0; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
-    .figures { color: inherit; }
+    .tile strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .tile .note { color: var(--muted); font-size: .84rem; overflow-wrap: anywhere; }
+    .tile .check { display: flex; gap: 6px; align-items: flex-start; }
+    .tile .check app-icon { color: var(--good); flex: none; }
+    .tile .check.bad app-icon { color: var(--bad); }
+    .small { margin: 4px 0 0; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
+    .up { color: var(--good); }
+    .down { color: var(--bad); }
+    .flat { color: var(--muted); }
+    .d { font-size: .84rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .overall { margin: 8px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+    .raises { display: grid; min-width: 0; margin-top: 4px; }
+    .raises > li { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--line); min-width: 0; overflow-wrap: anywhere; }
+    .raises > li:first-child { border-top: 0; }
+    .raises > li.start { color: var(--muted); }
+    .tfr { margin: 4px 0 0; }
+    .more { justify-self: start; margin-top: 8px; }
     ul { list-style: none; margin: 0; padding: 0; }
-    .years, .months, .funds, .checks { display: grid; gap: 8px; min-width: 0; }
-    .years > li, .funds > li { display: grid; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line); min-width: 0; }
-    .years > li:first-child, .funds > li:first-child { border-top: 0; }
+    .months, .funds { display: grid; gap: 8px; min-width: 0; }
+    .funds > li { display: grid; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line); min-width: 0; }
+    .funds > li:first-child { border-top: 0; }
     .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
-    .checks li, .bank { display: flex; gap: 6px; align-items: flex-start; overflow-wrap: anywhere; min-width: 0; }
-    .checks li app-icon, .bank app-icon { color: var(--good); }
-    .bad, .bad app-icon, .checks li.bad app-icon, .bank.bad app-icon { color: var(--bad); }
+    .bank { display: flex; gap: 6px; align-items: flex-start; overflow-wrap: anywhere; min-width: 0; }
+    .bank app-icon { color: var(--good); }
+    .bad, .bad app-icon, .bank.bad app-icon { color: var(--bad); }
     details { border-top: 1px solid var(--line); padding: 6px 0; min-width: 0; }
     summary { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; cursor: pointer; min-height: 44px;
       list-style: none; position: relative; padding-right: 28px; }
@@ -165,7 +232,8 @@ import {PensionEstimate, SalaryCheck, SalaryMonth, SalaryOverview, SalaryService
     summary .what { flex: 1 1 140px; }
     summary .net { font-weight: 700; font-variant-numeric: tabular-nums; }
     summary .bank { flex: 1 1 100%; color: var(--muted); font-size: .85rem; }
-    dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 6px 16px; margin: 8px 0 0; }
+    dl.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 6px 16px;
+      margin: 10px 0 0; padding-top: 8px; border-top: 1px dashed var(--line); font-size: .9rem; }
     dl div { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
     dt { color: var(--muted); }
     dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
@@ -181,6 +249,8 @@ import {PensionEstimate, SalaryCheck, SalaryMonth, SalaryOverview, SalaryService
 })
 export class SalaryPageComponent implements OnInit {
   readonly i18n = inject(I18nService);
+  readonly x = new SalaryText(this.i18n);
+  readonly Math = Math;
   private service = inject(SalaryService);
   private pensions = inject(PensionService);
   readonly state = signal<LoadState>('loading');
@@ -192,27 +262,57 @@ export class SalaryPageComponent implements OnInit {
   readonly pensionStatus = signal('');
 
   readonly monthsNewest = computed(() => [...(this.data()?.months ?? [])].reverse());
-  readonly yearsNewest = computed(() => [...(this.data()?.years ?? [])].reverse());
-  readonly latest = computed(() => this.data()?.months.filter(m => !m.thirteenth).at(-1) ?? null);
-  readonly thisYear = computed(() => {
-    const l = this.latest();
-    return l ? this.data()?.years.find(y => y.year === l.year) ?? null : null;
+  /** the newest twelve payslips, all of them on request */
+  readonly allMonths = signal(false);
+  readonly monthsShown = computed(() => {
+    const all = this.monthsNewest();
+    if (this.allMonths() || all.length <= 12) {
+      return all;
+    }
+    // a December stays with its thirteenth month
+    let n = 12;
+    while (n < all.length && this.period(all[n]) === this.period(all[n - 1])) {
+      n++;
+    }
+    return all.slice(0, n);
+  });
+  readonly latest = computed(() => regularMonths(this.data()?.months ?? []).at(-1) ?? null);
+  readonly rolling = computed(() => rolling(this.data()?.months ?? []));
+  readonly raises = computed(() => raises(this.data()?.months ?? []));
+  readonly checks = computed(() => {
+    const d = this.data();
+    return d && d.months.length ? checkCounts(d) : null;
+  });
+  /** the TFR the payslips of the last twelve months paid into the fund */
+  readonly tfrLastYear = computed(() => {
+    const r = this.rolling();
+    return r ? (this.data()?.months ?? []).filter(m => period(m) >= r.last.from && period(m) <= r.last.to)
+      .reduce((s, m) => s + m.tfrToFund, 0) : 0;
   });
 
-  /** net and gross by month; a thirteenth month pay counts in its month */
+  /**
+   * net and gross of each month's own payslip; a thirteenth month is a mark of its own on its month, so December does
+   * not look like a raise
+   */
   readonly chart = computed(() => {
-    const byMonth = new Map<string, { net: number; gross: number }>();
-    for (const m of this.data()?.months ?? []) {
-      const key = this.period(m);
-      const v = byMonth.get(key) ?? {net: 0, gross: 0};
-      byMonth.set(key, {net: v.net + m.net, gross: v.gross + m.gross});
-    }
-    const labels = [...byMonth.keys()];
+    const months = this.data()?.months ?? [];
+    const labels = [...new Set(months.map(m => period(m)))].sort();
+    const own = new Map(months.filter(m => !m.thirteenth).map(m => [period(m), m]));
+    const thirteenth = new Map<string, number>();
+    months.filter(m => m.thirteenth).forEach(m => thirteenth.set(period(m), (thirteenth.get(period(m)) ?? 0) + m.net));
     const series: ChartSeries[] = [
-      {name: this.i18n.t('salary.net'), values: labels.map(k => byMonth.get(k)!.net)},
-      {name: this.i18n.t('salary.gross'), values: labels.map(k => byMonth.get(k)!.gross)}
+      {name: this.i18n.t('salary.net'), values: labels.map(k => own.get(k)?.net ?? null)},
+      {name: this.i18n.t('salary.gross'), values: labels.map(k => own.get(k)?.gross ?? null)}
     ];
-    return {labels, series};
+    if (thirteenth.size) {
+      series.push({name: this.i18n.t('salary.chart.thirteenth'), values: labels.map(k => thirteenth.get(k) ?? null),
+        marks: true, color: 2});
+    }
+    const nets = labels.map(k => own.get(k)?.net).filter((v): v is number => v !== undefined);
+    const aria = labels.length > 1 && nets.length ? this.i18n.t('salary.chart.aria', {from: this.i18n.month(labels[0]),
+      to: this.i18n.month(labels[labels.length - 1]), first: this.x.whole(nets[0]), last: this.x.whole(nets[nets.length - 1])})
+      : this.i18n.t('salary.chart');
+    return {labels, series, thirteenth: thirteenth.size > 0, aria};
   });
 
   ngOnInit(): void {
@@ -234,11 +334,85 @@ export class SalaryPageComponent implements OnInit {
   }
 
   period(m: SalaryMonth): string {
-    return `${m.year}-${String(m.month).padStart(2, '0')}`;
+    return period(m);
   }
+
+
+
+
+
+
+
+
+
+
+  monthList(periods: string[]): string {
+    return periods.map(p => this.i18n.month(p)).join(', ');
+  }
+
+  /** "Gross 2,588 €: monthly pay 2,403 € and 185 € of extras" */
+  grossText(m: SalaryMonth): string {
+    const extra = extras(m);
+    return extra >= 0.5 ? this.i18n.t('salary.lastNet.extras', {gross: this.x.whole(m.gross), pay: this.x.whole(m.basePay),
+      extras: this.x.whole(extra)}) : this.i18n.t('salary.lastNet.gross', {gross: this.x.whole(m.gross)});
+  }
+
+  /** the thirteenth month paid in the same month as `m` */
+  thirteenthOf(m: SalaryMonth): SalaryMonth | null {
+    return this.data()?.months.find(t => t.thirteenth && t.year === m.year && t.month === m.month) ?? null;
+  }
+
+  bankShort(m: SalaryMonth): string {
+    if (!m.bank) {
+      return this.i18n.t('salary.lastNet.noBank');
+    }
+    return this.bankBad(m) ? this.i18n.t('salary.lastNet.bankDiff', {day: this.i18n.date(m.bank.day),
+      diff: this.signed(m.bank.difference)}) : this.i18n.t('salary.lastNet.bank', {day: this.i18n.date(m.bank.day)});
+  }
+
+  avgText(w: SalaryWindow): string {
+    const from = this.x.monthYear(w.from);
+    const to = this.x.monthYear(w.to);
+    return w.thirteenthNet > 0 ? this.i18n.t('salary.avg.note', {from, to, regular: this.x.whole(w.regularNetPerMonth),
+      thirteenth: this.x.whole(w.thirteenthPerMonth), count: w.months}) : this.i18n.t('salary.avg.noteNo13', {from, to});
+  }
+
+  toLook(c: SalaryChecks): number {
+    return c.bankTotal - c.bankFound + c.cuTotal - c.cuOk + c.cuMissing.length;
+  }
+
+  /**
+   * where the rest of a raise went, in a month with no extras: income tax and contributions; when little or nothing of
+   * it reaches the net, said with the figures
+   */
+  whereText(c: PayChange): string {
+    const parts = this.i18n.t('salary.raises.where', {tax: this.x.signedWhole(c.incomeTax ?? 0),
+      social: this.x.signedWhole(c.social ?? 0)});
+    if (c.net === null || c.pay <= 0) {
+      return parts;
+    }
+    const ded = (c.incomeTax ?? 0) + (c.social ?? 0);
+    if (c.net < 0) {
+      return parts + ' ' + this.i18n.t('salary.raises.lost', {ded: this.x.whole(ded), pay: this.x.whole(c.pay),
+        net: this.x.signedWhole(c.net)});
+    }
+    if (c.net < c.pay / 2) {
+      return parts + ' ' + this.i18n.t('salary.raises.absorbed', {ded: this.x.whole(ded), pay: this.x.whole(c.pay),
+        kept: this.x.whole(c.net)});
+    }
+    return parts;
+  }
+
+
+
 
   money(value: number): string {
     return this.i18n.money(value, 'EUR');
+  }
+
+  /** a payslip as a sum: + gross, − what was withheld, = net; the TFR apart */
+  breakdownOf(m: SalaryMonth): PayBreakdown {
+    return payBreakdown(m);
   }
 
   maybe(value: number | null): string {
@@ -249,13 +423,6 @@ export class SalaryPageComponent implements OnInit {
     return this.i18n.signedMoney(value, 'EUR');
   }
 
-  checkOk(c: SalaryCheck): boolean {
-    return c.difference !== null && Math.abs(c.difference) < 0.005;
-  }
-
-  checkKey(c: SalaryCheck): MessageKey {
-    return `salary.cu.${c.name}` as MessageKey;
-  }
 
   bankBad(m: SalaryMonth): boolean {
     return !!m.bank && Math.abs(m.bank.difference) >= 0.005;

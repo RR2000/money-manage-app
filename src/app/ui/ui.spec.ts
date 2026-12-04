@@ -58,7 +58,7 @@ describe('UI components', () => {
 
     TestBed.inject(I18nService).setLang('it');
     fixture.detectChanges();
-    expect(el.querySelector('app-figure .delta')?.textContent?.trim().replace(/\s/g, ' ')).toBe('+\u20603420 € in 30 giorni (+1,4%)');
+    expect(el.querySelector('app-figure .delta')?.textContent?.trim().replace(/\s/g, ' ')).toBe('+\u20603.420 € in 30 giorni (+1,4%)');
   });
 
   it('waiting shows a skeleton at once, an error has Retry, empty has the action that fills it', () => {

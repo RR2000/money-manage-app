@@ -9,6 +9,11 @@ const MESSAGES: Record<Lang, Record<MessageKey, string>> = {en, it};
 const STORAGE_KEY = 'lang';
 /** locales for numbers and dates: British English (day/month/year, like the rest of Europe) and Italian */
 const LOCALES: Record<Lang, string> = {en: 'en-GB', it: 'it-IT'};
+/**
+ * Thousands always grouped: Italian leaves four digits ungrouped by default (2014,20 €), the app writes 2.014,20 €.
+ * ('always' is ES2023 Intl, newer than the compiler's lib.)
+ */
+const GROUPING = {useGrouping: 'always'} as unknown as Intl.NumberFormatOptions;
 
 /** The language chosen on this browser, or null; localStorage may be missing or throw (private window, blocked). */
 export function storedLang(): Lang | null {
@@ -75,8 +80,8 @@ export class I18nService {
   }
 
   number(value: number, decimals = 2, maxDecimals = decimals): string {
-    return new Intl.NumberFormat(this.locale(), {minimumFractionDigits: decimals, maximumFractionDigits: maxDecimals})
-      .format(value);
+    return new Intl.NumberFormat(this.locale(), {minimumFractionDigits: decimals, maximumFractionDigits: maxDecimals,
+      ...GROUPING}).format(value);
   }
 
   /**
@@ -87,7 +92,8 @@ export class I18nService {
     if (currency) {
       try {
         const digits = decimals === undefined ? {} : {minimumFractionDigits: decimals, maximumFractionDigits: decimals};
-        return unbreakable(new Intl.NumberFormat(this.locale(), {style: 'currency', currency, ...digits}).format(value));
+        return unbreakable(new Intl.NumberFormat(this.locale(), {style: 'currency', currency, ...GROUPING, ...digits})
+          .format(value));
       } catch {
         return unbreakable(`${this.number(value, decimals ?? 2)} ${currency}`);
       }
