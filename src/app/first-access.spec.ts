@@ -1,3 +1,4 @@
+import {SalaryPageComponent} from './salary/salary-page.component';
 import {Type} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {provideHttpClient} from '@angular/common/http';
@@ -62,13 +63,15 @@ const EMPTY: Record<string, unknown> = {
     realisedEur: 0, realisedBnb: 0, heldValueEur: 0, tokens: []},
   'GET /api/assets': {currency: 'EUR', today: TODAY, realEstates: [], otherAssets: [], debts: [],
     totals: [{currency: 'EUR', realEstate: 0, otherAssets: 0, debts: 0, net: 0}], taxes: []},
-  'GET /api/taxes': {today: TODAY, liabilities: [], open: 0, regimes: [], latent: NO_LATENT}
+  'GET /api/taxes': {today: TODAY, liabilities: [], open: 0, regimes: [], latent: NO_LATENT},
+  'GET /api/salary': {months: [], years: [], tfrToFund: 0}
 };
 
 const PAGES: [string, Type<unknown>][] = [
   ['/', HomeComponent],
   ['/accounts', AccountsPageComponent],
   ['/investments', InvestmentsPageComponent],
+  ['/salary', SalaryPageComponent],
   ['/crypto', CryptoPageComponent],
   ['/costs', CostsPageComponent],
   ['/costs/rules', RulesPageComponent],
