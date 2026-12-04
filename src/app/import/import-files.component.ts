@@ -6,7 +6,7 @@ import {I18nService} from '../i18n/i18n.service';
 import {TPipe} from '../i18n/t.pipe';
 import {MessageKey} from '../i18n/messages.en';
 import {apiErrorCode, apiErrorText} from '../i18n/api-errors';
-import {IconComponent} from '../ui/icon.component';
+import {IconComponent, IconName} from '../ui/icon.component';
 import {CALL_TIMEOUT_MS} from '../accounts/accounts.service';
 import {InstrumentsAnswer, Instrument} from '../instruments/instruments.component';
 import {
@@ -16,7 +16,6 @@ import {DetectedFile, MergeResult} from './import-types';
 import {addedOf, mergesOf, outlookOf} from './import-outlook';
 import {DETECT_MAX_FILES, ImportRequest, ImportService, REQUEST_MAX_BYTES} from './import.service';
 import {ImportPreviewComponent} from './import-preview.component';
-import {accountPageId} from './account-id';
 import {doneText} from './import-outlook';
 
 export type RowState = 'detecting' | 'waiting' | 'checking' | 'ready' | 'failed' | 'importing' | 'done';
@@ -46,6 +45,10 @@ export interface ImportRow {
   /** the kinds the file could be, the best first */
   kindOptions: ImportKind[];
   kindConfirmed: boolean;
+  /** the kind was chosen by the user (at the top or on the row), not recognised by the server */
+  kindByUser: boolean;
+  /** a kind the server knows and this page does not (a newer server): shown, never imported */
+  unsupported: string;
   account: AccountPick | null;
   isin: string;
   product: string;
@@ -101,22 +104,28 @@ const SALVADANAIO_NAME = /salvadanaio/i;
       @if (rows().length) {
         <ul class="rows" [attr.aria-label]="'import.list' | t">
           @for (r of rows(); track r.id) {
-            <li class="row" [class.done]="r.state === 'done'">
+            <li class="row" [class.done]="r.state === 'done'" [class.turn]="yourTurn(r)">
               <div class="head">
                 <div class="names">
                   @for (f of r.files; track $index) {<span class="name">{{ f.name }}</span>}
+                  @if (isCheckOnly(r) && r.state !== 'detecting') {<span class="small">{{ 'import.portfolio.nothing' | t }}</span>}
                 </div>
                 @if (r.state !== 'detecting') {
-                  <p class="kind" [class.sure]="r.kind && r.kindConfirmed" [class.flag]="r.kind && !r.kindConfirmed"
-                     [class.unknown]="!r.kind">
-                    <app-icon [name]="!r.kind ? 'warn' : isCheckOnly(r) ? 'info' : r.kindConfirmed ? 'ok' : 'warn'"/>
-                    <span>{{ r.kind ? (rowKindLabel(r) | t) : ('import.unknown' | t) }}</span>
-                  </p>
+                  <div class="badges">
+                    <p class="kind" [class.sure]="r.state === 'done' || eligible(r)" [class.flag]="!!r.kind && !r.kindConfirmed"
+                       [class.unknown]="!r.kind && !r.unsupported">
+                      <app-icon [name]="kindIcon(r)"/>
+                      <span>{{ r.unsupported ? ('import.unsupported' | t) : r.kind ? (rowKindLabel(r) | t) : ('import.unknown' | t) }}</span>
+                    </p>
+                    @if (yourTurn(r)) {<p class="tag"><app-icon name="hand"/><span>{{ 'import.turn' | t }}</span></p>}
+                  </div>
                 }
               </div>
 
               @if (editable(r)) {
-                @if (!r.kind) {
+                @if (r.unsupported) {
+                  <p class="small">{{ 'import.unsupported.text' | t }}</p>
+                } @else if (!r.kind) {
                   <div class="field">
                     <label [for]="'imp-' + r.id + '-kind'">{{ 'import.field.kind' | t }}</label>
                     <select [id]="'imp-' + r.id + '-kind'" (change)="setKind(r, $any($event.target).value)">
@@ -135,14 +144,14 @@ const SALVADANAIO_NAME = /salvadanaio/i;
                           @for (k of otherKinds(r); track k) {<option [value]="k">{{ kindKey(k) | t }}</option>}
                         </optgroup>
                       </select>
-                      <button type="button" class="btn" (click)="confirmKind(r)">{{ 'import.yes' | t: {name: (kindKey(r.kind) | t)} }}</button>
+                      <button type="button" class="btn primary" (click)="confirmKind(r)">{{ 'import.yes' | t: {name: (kindKey(r.kind) | t)} }}</button>
                     </div>
                   </div>
                 }
 
                 @if (r.account; as a) {
                   @if (a.mode === 'fixed') {
-                    <p class="into"><app-icon name="accounts"/><span>{{ a.name ? ('import.account.into' | t: {account: a.name}) : ('import.account.fromFile' | t) }}</span></p>
+                    <p class="into"><app-icon name="accounts"/><span>{{ a.name ? ('import.account.intoFixed' | t: {account: a.name}) : ('import.account.fromFile' | t) }}</span></p>
                   } @else if (!a.confirmed) {
                     <div class="field">
                       <label [for]="'imp-' + r.id + '-account'">{{ 'import.account.which' | t }}</label>
@@ -152,7 +161,7 @@ const SALVADANAIO_NAME = /salvadanaio/i;
                           @for (n of accountChoices(a); track n) {<option [value]="n" [selected]="a.mode === 'existing' && n === a.name">{{ n }}</option>}
                           <option [value]="newAccount" [selected]="a.mode === 'new'">{{ 'import.account.new' | t }}</option>
                         </select>
-                        <button type="button" class="btn" (click)="confirmAccount(r)">{{ 'import.yes' | t: {name: a.mode === 'new' ? a.newName : a.name} }}</button>
+                        <button type="button" class="btn" [class.primary]="r.kindConfirmed" (click)="confirmAccount(r)">{{ 'import.yes' | t: {name: a.mode === 'new' ? a.newName : a.name} }}</button>
                       </div>
                     </div>
                   } @else if (a.editing) {
@@ -186,7 +195,7 @@ const SALVADANAIO_NAME = /salvadanaio/i;
                     @if (instruments(); as list) {
                       @if (list.length) {
                         <select [id]="'imp-' + r.id + '-isin'" (change)="setIsin(r, $any($event.target).value)">
-                          <option value="" [selected]="!r.isin">{{ 'import.field.kind.choose' | t }}</option>
+                          <option value="" [selected]="!r.isin">{{ 'import.prices.choose' | t }}</option>
                           @for (i of list; track i.isin) {<option [value]="i.isin" [selected]="i.isin === r.isin">{{ i.name || i.isin }} ({{ i.isin }})</option>}
                         </select>
                       } @else {
@@ -207,20 +216,17 @@ const SALVADANAIO_NAME = /salvadanaio/i;
                   @case ('failed') {
                     <p class="bad" role="alert"><app-icon name="error"/><span>{{ r.error }}</span></p>
                   }
-                  @case ('waiting') {
-                    @if (r.kind) {<p class="small">{{ waitText(r) | t }}</p>}
-                  }
                   @case ('ready') {
-                    <app-import-preview [kind]="r.kind!" [result]="r.result" [id]="'imp-' + r.id"
+                    <app-import-preview [kind]="r.kind!" [result]="r.result" [id]="'imp-' + r.id" [accountIds]="accountIds()"
                                         (product)="setProduct(r, $event)"/>
                   }
                   @case ('done') {
-                    <p class="good" role="status"><app-icon name="ok"/><span>{{ r.done }}</span></p>
+                    <p class="good" role="status"><app-icon name="ok"/><span>{{ 'import.row.done' | t: {result: r.done} }}</span></p>
                     @for (b of balanceChecks(r); track $index) {
                       <p [class.good]="b.ok" [class.bad]="!b.ok"><app-icon [name]="b.ok ? 'ok' : 'warn'"/><span>{{ b.text }}</span></p>
                     }
                     @for (m of lookAfter(r); track m.account) {
-                      <p class="small"><a [routerLink]="['/accounts', pageId(m.account)]">{{ 'import.look.open' | t: {account: m.account} }}</a></p>
+                      <p class="small"><a [routerLink]="pageLink(m.account)">{{ 'import.look.open' | t: {account: m.account} }}</a></p>
                     }
                   }
                 }
@@ -230,11 +236,15 @@ const SALVADANAIO_NAME = /salvadanaio/i;
                 @if (r.state === 'failed' && r.kind) {
                   <button type="button" class="btn" (click)="check(r)">{{ 'import.retry' | t }}</button>
                 }
-                @if (r.state === 'ready' && !isCheckOnly(r)) {
-                  <button type="button" class="btn" (click)="importOne(r)" [disabled]="!eligible(r) || importing()">
+                @if (r.kind && !isCheckOnly(r) && (r.state === 'ready' || (r.state === 'waiting' && blocked(r)))) {
+                  <button type="button" class="btn" (click)="importOne(r)" [disabled]="!eligible(r) || importing()"
+                          [attr.aria-describedby]="blocked(r) ? 'imp-' + r.id + '-hint' : null">
                     <app-icon name="import"/>{{ (r.files.length > 1 ? 'import.importRow.many' : 'import.importRow') | t }}</button>
+                  @if (blocked(r); as hint) {<p class="hint" [id]="'imp-' + r.id + '-hint'">{{ hint | t }}</p>}
                 }
-                @if (r.state !== 'importing') {
+                @if (r.state === 'done') {
+                  <button type="button" class="btn" (click)="remove(r)">{{ 'import.hide' | t }}<span class="sr-only"> · {{ r.files[0].name }}</span></button>
+                } @else if (r.state !== 'importing') {
                   <button type="button" class="btn" (click)="remove(r)">
                     <app-icon name="close"/>{{ 'import.remove' | t }}<span class="sr-only"> · {{ r.files[0].name }}</span></button>
                 }
@@ -289,13 +299,19 @@ const SALVADANAIO_NAME = /salvadanaio/i;
     .row { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px;
       background: var(--surface); min-width: 0; }
     .row.done { background: var(--surface-2); }
+    /* a row that waits for the user: an accent on the left, and the tag */
+    .row.turn { border-left: 4px solid var(--warn); padding-left: 11px; }
     .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 4px 12px;
       min-width: 0; }
     .names { display: grid; gap: 2px; min-width: 0; flex: 1 1 14rem; }
     .name { font-weight: 700; overflow-wrap: anywhere; }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; min-width: 0; }
     .kind { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-weight: 600; font-size: .9rem;
-      --icon-size: 16px; overflow-wrap: anywhere; }
+      --icon-size: 16px; overflow-wrap: anywhere; color: var(--muted); }
     .kind app-icon { margin-top: 2px; }
+    .tag { display: inline-flex; gap: 6px; align-items: center; margin: 0; padding: 2px 10px; border-radius: 999px;
+      border: 1px solid var(--warn); color: var(--warn); font-weight: 700; font-size: .84rem; --icon-size: 16px; }
+    .hint { margin: 0; align-self: center; color: var(--muted); font-size: .88rem; overflow-wrap: anywhere; }
     .kind.sure { color: var(--good); }
     .kind.flag { color: var(--warn); }
     .kind.unknown { color: var(--bad); }
@@ -322,11 +338,11 @@ const SALVADANAIO_NAME = /salvadanaio/i;
     .confirm { margin: 0; flex: 1 1 100%; font-weight: 600; }
     .all { min-height: 48px; font-size: 1rem; }
     @media (max-width: 600px) {
-      /* the main action first on the phone, full width; then what it imports; then the rest */
+      /* on the phone: what will be imported, then the main action, full width, then the rest */
       .foot { flex-direction: column; align-items: stretch; }
       .foot-buttons { display: contents; }
-      .all { order: -1; width: 100%; }
-      .foot .summary { flex: none; order: 0; }
+      .foot .summary { flex: none; order: -1; }
+      .all { order: 0; width: 100%; }
       .foot-buttons > :not(.all) { order: 1; }
     }
     .spinner { display: inline-block; flex: none; width: 1em; height: 1em; border: 2px solid currentColor;
@@ -357,6 +373,8 @@ export class ImportFilesComponent implements OnInit, OnDestroy {
   readonly importing = signal(false);
   /** the securities, for a CSV of prices; null until read */
   readonly instruments = signal<Instrument[] | null>(null);
+  /** the page ids of the accounts /detect named, by name in lower case */
+  readonly accountIds = signal<Record<string, string>>({});
 
   /** ?isin= of a link from a security: the one its prices go to */
   private isin = '';
@@ -382,10 +400,20 @@ export class ImportFilesComponent implements OnInit, OnDestroy {
     if (!n) {
       return this.i18n.t('import.importAll.none');
     }
-    return this.i18n.t(n === 1 ? 'import.importAll.one' : 'import.importAll', {count: n});
+    const files = this.i18n.t(n === 1 ? 'import.importAll.one' : 'import.importAll', {count: n});
+    // "Import 3 files (4 movements)": the total only when every row counts movements
+    const rows = this.readyRows();
+    if (!rows.every(r => kindMeta(r.kind!).unit === 'movements')) {
+      return files;
+    }
+    const movements = rows.reduce((sum, r) => sum + outlookOf(r.kind!, r.result).fresh, 0);
+    return `${files} (${this.i18n.t(movements === 1 ? 'import.unit.movements.one' : 'import.unit.movements',
+      {count: movements})})`;
   });
 
-  /** "Ready: 94 movements, 1 payslip. 1 file still being checked, 1 to check first, 1 to choose." */
+  /**
+   * "Ready: 4 movements from 3 files. Still to do: 1 account to confirm, 2 choices. 1 file still being checked."
+   */
   readonly summary = computed(() => {
     this.i18n.lang();
     const t = (key: MessageKey, count: number) => this.i18n.t(count === 1 ? `${key}.one` as MessageKey : key, {count});
@@ -410,19 +438,29 @@ export class ImportFilesComponent implements OnInit, OnDestroy {
     const rows = this.rows().filter(r => r.state !== 'done');
     const files = (list: ImportRow[]) => list.reduce((n, r) => n + r.files.length, 0);
     const checking = files(rows.filter(r => r.state === 'detecting' || r.state === 'checking' || r.state === 'importing'));
-    const choose = rows.filter(r => r.state !== 'detecting' && this.toChoose(r)).length;
-    const toCheck = rows.filter(r => r.state !== 'detecting' && !this.toChoose(r) && this.toCheck(r)).length;
+    // what the user still has to do: an account to say yes to; a choice (what it is, the security, a name)
+    const open = rows.filter(r => r.state !== 'detecting' && r.state !== 'failed' && !r.unsupported);
+    const choose = open.filter(r => this.toChoose(r) || (!!r.kind && !r.kindConfirmed)).length;
+    const confirm = open.filter(r => !this.toChoose(r) && !!r.kind && r.kindConfirmed && !!r.account
+      && !r.account.confirmed).length;
     const failed = rows.filter(r => r.state === 'failed').length;
     const nothing = rows.filter(r => r.state === 'ready' && !this.isCheckOnly(r) && !outlookOf(r.kind!, r.result).something).length;
+    const todo = [
+      confirm ? t('import.summary.toConfirm', confirm) : '',
+      choose ? t('import.summary.toChoose', choose) : ''
+    ].filter(Boolean);
     const rest = [
       checking ? t('import.summary.checking', checking) : '',
-      toCheck ? this.i18n.t('import.summary.toCheck', {count: toCheck}) : '',
-      choose ? this.i18n.t('import.summary.toChoose', {count: choose}) : '',
       failed ? this.i18n.t('import.summary.failed', {count: failed}) : '',
       nothing ? this.i18n.t('import.summary.nothingNew', {count: nothing}) : ''
     ].filter(Boolean);
-    const first = ready.length ? this.i18n.t('import.summary.ready', {list: ready.join(', ')}) : this.i18n.t('import.summary.none');
-    return rest.length ? `${first} ${rest.join(', ')}.` : first;
+    const n = this.readyFiles();
+    return [
+      ready.length ? this.i18n.t(n === 1 ? 'import.summary.ready.one' : 'import.summary.ready', {list: ready.join(', '), count: n})
+        : this.i18n.t('import.summary.none'),
+      todo.length ? this.i18n.t('import.summary.todo', {list: todo.join(', ')}) : '',
+      rest.length ? `${rest.join(', ')}.` : ''
+    ].filter(Boolean).join(' ');
   });
 
   ngOnInit(): void {
@@ -448,7 +486,7 @@ export class ImportFilesComponent implements OnInit, OnDestroy {
 
   /** the label of a row: its kind; a group of both Hype files or of payslips and certificates: the two together */
   rowKindLabel(r: ImportRow): MessageKey {
-    const kinds = new Set(r.detected.map(d => d?.kind).filter(k => !!k && kindMeta(k).family === kindMeta(r.kind!).family));
+    const kinds = new Set(r.detected.map(d => d?.kind).filter(k => isKind(k) && kindMeta(k).family === kindMeta(r.kind!).family));
     if (kinds.size > 1) {
       return kindMeta(r.kind!).family === 'HYPE' ? 'import.mode.HYPE' : 'import.kind.SALARY';
     }
@@ -474,7 +512,50 @@ export class ImportFilesComponent implements OnInit, OnDestroy {
 
   /** a choice is missing before the file can be checked: what it is, the security, the name of a new account */
   toChoose(r: ImportRow): boolean {
-    return !r.kind || (r.kind === 'PRICES' && !r.isin) || (r.account?.mode === 'new' && !r.account.newName.trim());
+    return (!r.kind && !r.unsupported) || (r.kind === 'PRICES' && !r.isin)
+      || (r.account?.mode === 'new' && !r.account.newName.trim());
+  }
+
+  /** the row waits for the user: an accent and the tag "Your turn" */
+  yourTurn(r: ImportRow): boolean {
+    return this.editable(r) && r.state !== 'failed' && !r.unsupported && (this.toChoose(r) || this.toCheck(r));
+  }
+
+  /** the tick only for a row ready to import (or imported); a kind recognised but not ready: a neutral icon */
+  kindIcon(r: ImportRow): IconName {
+    if (r.unsupported) {
+      return 'info';
+    }
+    if (!r.kind || !r.kindConfirmed) {
+      return 'warn';
+    }
+    return r.state === 'done' || this.eligible(r) ? 'ok' : 'file';
+  }
+
+  /** why the import of the row waits for the user, next to its button; '' when it does not */
+  blocked(r: ImportRow): MessageKey | '' {
+    if (!r.kind) {
+      return '';
+    }
+    if (!r.kindConfirmed) {
+      return 'import.hint.kind';
+    }
+    if (r.kind === 'PRICES' && !r.isin) {
+      return 'import.hint.isin';
+    }
+    if (r.account?.mode === 'new' && !r.account.newName.trim()) {
+      return 'import.wait.name';
+    }
+    if (r.account && !r.account.confirmed) {
+      return 'import.hint.account';
+    }
+    return '';
+  }
+
+  /** the page of an account: by the id /detect gave; one it did not name (made by an import): the list of accounts */
+  pageLink(account: string): string[] {
+    const id = this.accountIds()[account.toLowerCase()];
+    return id ? ['/accounts', id] : ['/accounts'];
   }
 
   /** a guess the server was not sure of: a yes first */
@@ -486,13 +567,6 @@ export class ImportFilesComponent implements OnInit, OnDestroy {
   eligible(r: ImportRow): boolean {
     return r.state === 'ready' && !!r.kind && !this.isCheckOnly(r) && !this.toCheck(r) && !this.toChoose(r)
       && outlookOf(r.kind, r.result).something;
-  }
-
-  waitText(r: ImportRow): MessageKey {
-    if (r.kind === 'PRICES' && !r.isin) {
-      return 'import.wait.isin';
-    }
-    return 'import.wait.name';
   }
 
   // the files
@@ -528,6 +602,7 @@ export class ImportFilesComponent implements OnInit, OnDestroy {
       const ids = new Set(waiting.map(r => r.id));
       this.service.detect(chunk).subscribe({
         next: found => {
+          this.keepIds(found);
           const built = chunk.map((f, i) => this.build(f, found.find(d => d.file === f.name) ?? found[i] ?? null));
           this.replace(ids, built);
         },
@@ -584,6 +659,7 @@ export class ImportFilesComponent implements OnInit, OnDestroy {
       r.kindOptions = [value, ...r.kindOptions];
     }
     r.kindConfirmed = true;
+    r.kindByUser = true;
     r.account = this.accountFor(value, d);
     if (value === 'PRICES') {
       r.isin ||= this.isin;
@@ -676,7 +752,7 @@ export class ImportFilesComponent implements OnInit, OnDestroy {
       },
       error: (err: unknown) => {
         r.state = 'failed';
-        r.error = this.errorText(r.kind!, err);
+        r.error = this.errorText(r, err);
         this.touch();
       }
     }));
@@ -728,10 +804,6 @@ export class ImportFilesComponent implements OnInit, OnDestroy {
     return mergesOf(r.kind!, r.written).filter(m => m.ambiguous > 0);
   }
 
-  pageId(account: string): string {
-    return accountPageId(account);
-  }
-
   private write(r: ImportRow): Promise<void> {
     return new Promise(resolve => {
       this.calls.get(r.id)?.unsubscribe();
@@ -753,7 +825,7 @@ export class ImportFilesComponent implements OnInit, OnDestroy {
         },
         error: (err: unknown) => {
           r.state = 'failed';
-          r.error = this.errorText(r.kind!, err);
+          r.error = this.errorText(r, err);
           this.touch();
           resolve();
         }
@@ -783,8 +855,30 @@ export class ImportFilesComponent implements OnInit, OnDestroy {
     };
   }
 
-  private errorText(kind: ImportKind, err: unknown): string {
+  /** the page ids /detect gave with the accounts, for the links to their movements */
+  private keepIds(found: DetectedFile[]): void {
+    const ids = {...this.accountIds()};
+    for (const a of found.map(d => d.account)) {
+      if (a?.name && a.id) {
+        ids[a.name.toLowerCase()] = a.id;
+      }
+      a?.candidates.forEach((name, i) => {
+        const id = a.candidateIds?.[i];
+        if (id) {
+          ids[name.toLowerCase()] = id;
+        }
+      });
+    }
+    this.accountIds.set(ids);
+  }
+
+  private errorText(r: ImportRow, err: unknown): string {
+    const kind = r.kind!;
     const code = apiErrorCode(err);
+    // the server could not read a file it recognised itself: no bank was chosen, so not "check the bank chosen"
+    if (code === 'FILE_UNREADABLE' && !r.kindByUser) {
+      return this.i18n.t('import.error.unreadable');
+    }
     const own = kind === 'INTESA_PDF' ? ['intesa.error.', 'merge.error.']
       : kind === 'REVOLUT_CRYPTO' || kind === 'BINANCE' ? ['crypto.error.']
         : kindMeta(kind).account === 'choose' ? ['merge.error.'] : [];
@@ -801,23 +895,31 @@ export class ImportFilesComponent implements OnInit, OnDestroy {
 
   private row(file: File, detected: DetectedFile | null, state: RowState): ImportRow {
     return {id: this.nextId++, files: [file], detected: [detected], kind: null, kindOptions: [], kindConfirmed: false,
-      account: null, isin: '', product: '', state, result: null, written: null, error: '', done: ''};
+      kindByUser: false, unsupported: '', account: null, isin: '', product: '', state, result: null, written: null,
+      error: '', done: ''};
   }
 
-  /** a file as the server found it, with the choice at the top: a kind forced, or the server's guess */
+  /**
+   * A file as the server found it, with the choice at the top: a kind forced (the user's), or the server's guess. A
+   * kind of the server this page does not know is kept apart and never imported.
+   */
   private build(file: File, d: DetectedFile | null, isin = ''): ImportRow {
     const r = this.row(file, d, 'waiting');
     const forced = kindsOf(this.mode());
     if (forced.length) {
-      const match = [d?.kind, ...(d?.others ?? [])].find(k => !!k && forced.includes(k));
+      const match = [d?.kind, ...(d?.others ?? [])].filter(isKind).find(k => forced.includes(k));
       r.kind = match ?? forced[0];
       r.kindOptions = forced;
+      r.kindByUser = true;
       // both Hype files go to one endpoint, which tells them apart; the two exchanges do not
       r.kindConfirmed = !!match || forced.length === 1 || this.mode() === 'HYPE';
-    } else if (d?.kind) {
-      r.kind = d.kind;
-      r.kindOptions = [d.kind, ...d.others.filter(k => k !== d.kind)];
-      r.kindConfirmed = d.sure || d.reason === 'SEVERAL_ACCOUNTS' || d.reason === 'NO_ACCOUNT' || d.kind === 'PRICES';
+    } else if (d?.kind && !isKind(d.kind)) {
+      r.unsupported = d.kind;
+    } else if (isKind(d?.kind)) {
+      const kind = d.kind;
+      r.kind = kind;
+      r.kindOptions = [kind, ...d.others.filter(isKind).filter(k => k !== kind)];
+      r.kindConfirmed = d.sure || d.reason === 'SEVERAL_ACCOUNTS' || d.reason === 'NO_ACCOUNT' || kind === 'PRICES';
     }
     r.account = r.kind ? this.accountFor(r.kind, d) : null;
     if (r.kind === 'PRICES') {
@@ -833,7 +935,7 @@ export class ImportFilesComponent implements OnInit, OnDestroy {
     if (meta.account === 'none') {
       return null;
     }
-    const same = !!d?.kind && (d.kind === kind || (!!meta.family && kindMeta(d.kind).family === meta.family));
+    const same = isKind(d?.kind) && (d.kind === kind || (!!meta.family && kindMeta(d.kind).family === meta.family));
     const a = same ? d!.account : null;
     const pick: AccountPick = {mode: 'existing', name: '', newName: '', candidates: [], confirmed: true, editing: false};
     if (meta.account === 'fixed') {

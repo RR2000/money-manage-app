@@ -4,10 +4,11 @@ import {BrokerRow} from '../investments/degiro-review.component';
 /** POST /api/imports/detect: one file, what it is and where it would go */
 export interface DetectedFile {
   file: string;
-  kind: ImportKind | null;
+  /** a kind of the server; one this page does not know yet (a newer server) is never imported */
+  kind: ImportKind | string | null;
   sure: boolean;
   /** the other kinds that matched too, strongest first */
-  others: ImportKind[];
+  others: (ImportKind | string)[];
   account: DetectedAccount | null;
   /** UNKNOWN, SEVERAL_KINDS, SEVERAL_ACCOUNTS, NO_ACCOUNT; null with sure=false: a weak match */
   reason: string | null;
@@ -15,8 +16,12 @@ export interface DetectedFile {
 
 export interface DetectedAccount {
   name: string | null;
+  /** the id of the page of name (/accounts/:id); null when name is */
+  id?: string | null;
   suggestedNew: string | null;
   candidates: string[];
+  /** the page ids of the candidates, in the same order */
+  candidateIds?: string[];
   /** the importer picks the account itself */
   fixed: boolean;
 }

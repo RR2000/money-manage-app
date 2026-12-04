@@ -6,7 +6,6 @@ import {MessageKey} from '../i18n/messages.en';
 import {IconComponent} from '../ui/icon.component';
 import {ImportKind} from './import-kinds';
 import {mergesOf, outlookOf} from './import-outlook';
-import {accountPageId} from './account-id';
 import {BankPreview, BrokerCheck, HypeResult, IntesaDoubt, IntesaQuarter, IntesaResult, MergeResult, PricesPreview} from './import-types';
 import {Reconciliation} from '../investments/degiro-review.component';
 import {CryptoImportResult} from '../crypto/crypto.service';
@@ -37,14 +36,13 @@ import {SalaryImport} from '../salary/salary.service';
                 @for (r of u.rows; track r.isin) {
                   <li [class.off]="r.difference !== 0">
                     <span>@if (r.difference !== 0) {<app-icon name="warn"/>}{{ r.name || r.isin }} <span class="muted">{{ r.isin }}</span></span>
-                    <span>{{ 'review.units.row' | t: {broker: r.broker === null ? '-' : i18n.number(r.broker, 0, 4),
-                      money: i18n.number(r.money, 0, 4), difference: i18n.number(r.difference, 0, 4)} }}</span>
+                    <span>{{ 'import.portfolio.row' | t: {file: r.broker === null ? '-' : i18n.number(r.broker, 0, 4),
+                      here: i18n.number(r.money, 0, 4)} }}</span>
                   </li>
                 }
               </ul>
             </details>
           }
-          <p class="small">{{ 'import.portfolio.nothing' | t }}</p>
         }
       }
       @default {
@@ -61,7 +59,7 @@ import {SalaryImport} from '../salary/salary.service';
                 </div>
               }
               @if (m.fresh && m.firstFresh) {
-                <p class="small">{{ 'merge.freshSpan' | t: {from: i18n.date(m.firstFresh), to: i18n.date(m.lastFresh!),
+                <p class="small">{{ 'import.preview.freshSpan' | t: {from: i18n.date(m.firstFresh), to: i18n.date(m.lastFresh!),
                   in: i18n.money(m.freshIn, 'EUR'), out: i18n.money(m.freshOut, 'EUR')} }}</p>
               }
               @if (skipped(m); as s) {<p class="small">{{ 'merge.skipped' | t: {list: s} }}</p>}
@@ -94,7 +92,7 @@ import {SalaryImport} from '../salary/salary.service';
               </ul>
               @if (merge(); as m) {
                 @if (m.fresh && m.firstFresh) {
-                  <p class="small">{{ 'merge.freshSpan' | t: {from: i18n.date(m.firstFresh), to: i18n.date(m.lastFresh!),
+                  <p class="small">{{ 'import.preview.freshSpan' | t: {from: i18n.date(m.firstFresh), to: i18n.date(m.lastFresh!),
                     in: i18n.money(m.freshIn, 'EUR'), out: i18n.money(m.freshOut, 'EUR')} }}</p>
                 }
               } @else {
@@ -218,7 +216,7 @@ import {SalaryImport} from '../salary/salary.service';
                 <li><span>{{ i18n.date(x.day) }} · {{ x.description }}</span><span>{{ i18n.money(x.amount, x.currency) }}</span></li>
               }
             </ul>
-            <p class="small"><a [routerLink]="['/accounts', pageId(m.account)]">{{ 'import.look.open' | t: {account: m.account} }}</a></p>
+            <p class="small"><a [routerLink]="pageLink(m.account)">{{ 'import.look.open' | t: {account: m.account} }}</a></p>
           </details>
         }
       }
@@ -268,6 +266,8 @@ export class ImportPreviewComponent {
   readonly result = input.required<unknown>();
   /** a prefix for the ids of the fields */
   readonly id = input('preview');
+  /** the page ids of the accounts, by name in lower case (from /detect) */
+  readonly accountIds = input<Record<string, string>>({});
   /** a Revolut statement with sections: the part chosen */
   readonly product = output<string>();
 
@@ -330,8 +330,10 @@ export class ImportPreviewComponent {
     return value == null ? '-' : this.i18n.money(value, 'EUR');
   }
 
-  pageId(account: string): string {
-    return accountPageId(account);
+  /** the page of an account: by the id the server gave; an account it did not name (made by this import): the list */
+  pageLink(account: string): string[] {
+    const id = this.accountIds()[account.toLowerCase()];
+    return id ? ['/accounts', id] : ['/accounts'];
   }
 
   skipped(m: MergeResult): string {

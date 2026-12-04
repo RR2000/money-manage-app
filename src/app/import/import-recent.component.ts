@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component, inject, OnInit, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, inject, OnInit, signal} from '@angular/core';
 import {I18nService} from '../i18n/i18n.service';
 import {TPipe} from '../i18n/t.pipe';
 import {LoadState, LoadStateComponent} from '../ui/load-state.component';
@@ -8,7 +8,8 @@ import {RecentImport} from './import-types';
 import {ImportService} from './import.service';
 import {doneText} from './import-outlook';
 
-const FEW = 5;
+/** the lines shown first; one more is asked, to know whether "Show all" has more to show */
+const FEW = 3;
 const ALL = 100;
 
 /**
@@ -23,21 +24,18 @@ const ALL = 100;
     <section class="card" aria-labelledby="import-recent">
       <div class="card-head">
         <h2 id="import-recent">{{ 'import.recent.title' | t }}</h2>
-        @if (state() === 'ready' && !all() && items().length >= few) {
+        @if (state() === 'ready' && !all() && items().length > few) {
           <button type="button" class="btn" (click)="showAll()">{{ 'import.recent.all' | t }}</button>
         }
       </div>
       @if (state() === 'ready') {
         <ul class="list">
-          @for (i of items(); track i.id) {
+          @for (i of shown(); track i.id) {
             <li>
-              <span class="what">
-                <span class="when">{{ i18n.dateTime(i.at) }}</span>
-                <span class="files">{{ i.fileNames.join(', ') || ('import.recent.files' | t: {count: i.files}) }}</span>
-                <span class="meta">{{ kind(i.kind) }}@if (i.account) { · {{ i.account }}}</span>
-              </span>
-              <span class="result" [class.bad]="!i.ok">
-                <app-icon [name]="i.ok ? 'ok' : 'error'"/><span>{{ result(i) }}</span></span>
+              <span class="files">{{ i.fileNames.join(', ') || ('import.recent.files' | t: {count: i.files}) }}@if (i.account) {<span aria-hidden="true"> &rarr; </span><span class="sr-only"> {{ 'import.recent.into' | t }} </span>{{ i.account }}}</span>
+              <span class="meta">{{ kind(i.kind) }}</span>
+              <span class="line"><span class="when">{{ i18n.dateTime(i.at) }}</span><span aria-hidden="true" class="dot">·</span>
+                <span class="result" [class.bad]="!i.ok"><app-icon [name]="i.ok ? 'ok' : 'error'"/><span>{{ result(i) }}</span></span></span>
             </li>
           }
         </ul>
@@ -47,15 +45,14 @@ const ALL = 100;
     </section>`,
   styles: [`
     .list { list-style: none; margin: 0; padding: 0; }
-    .list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 4px 16px;
-      padding: 10px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+    .list li { display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--line); min-width: 0; }
     .list li:last-child { border-bottom: 0; }
-    .what { display: grid; gap: 2px; min-width: 0; flex: 1 1 16rem; }
-    .when, .meta { color: var(--muted); font-size: .84rem; }
+    .when, .meta, .dot { color: var(--muted); font-size: .84rem; }
     .files { font-weight: 600; overflow-wrap: anywhere; }
     .meta { overflow-wrap: anywhere; }
+    .line { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; min-width: 0; }
     .result { display: inline-flex; gap: 6px; align-items: center; color: var(--good); font-weight: 600;
-      --icon-size: 16px; }
+      font-size: .9rem; --icon-size: 16px; }
     .result.bad { color: var(--bad); }
   `]
 })
@@ -66,6 +63,8 @@ export class ImportRecentComponent implements OnInit {
   readonly items = signal<RecentImport[]>([]);
   readonly state = signal<LoadState>('loading');
   readonly all = signal(false);
+  /** the lines shown: a few, or all once asked */
+  readonly shown = computed(() => this.all() ? this.items() : this.items().slice(0, FEW));
 
   ngOnInit(): void {
     this.load();
@@ -76,7 +75,7 @@ export class ImportRecentComponent implements OnInit {
     if (!this.items().length) {
       this.state.set('loading');
     }
-    this.service.recent(this.all() ? ALL : FEW).subscribe({
+    this.service.recent(this.all() ? ALL : FEW + 1).subscribe({
       next: list => {
         this.items.set(list);
         this.state.set(list.length ? 'ready' : 'empty');

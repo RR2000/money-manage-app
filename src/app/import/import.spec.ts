@@ -7,7 +7,6 @@ import {RouterTestingHarness} from '@angular/router/testing';
 import {ImportPageComponent, parseAmount} from './import-page.component';
 import {ImportFilesComponent} from './import-files.component';
 import {DetectedFile, HypeResult, MergeResult, RecentImport} from './import-types';
-import {accountPageId} from './account-id';
 import {I18nService} from '../i18n/i18n.service';
 
 // made-up data only
@@ -15,8 +14,12 @@ function detected(file: string, extra: Partial<DetectedFile> = {}): DetectedFile
   return {file, kind: null, sure: false, others: [], account: null, reason: 'UNKNOWN', ...extra};
 }
 
+/** a made-up page id, as the server gives it with each account */
+const pid = (name: string) => 'p-' + name.toLowerCase().replace(/\s+/g, '-');
+
 function into(name: string | null, extra: Partial<NonNullable<DetectedFile['account']>> = {}): DetectedFile['account'] {
-  return {name, suggestedNew: null, candidates: name ? [name] : [], fixed: false, ...extra};
+  const a = {name, id: name ? pid(name) : null, suggestedNew: null, candidates: name ? [name] : [], fixed: false, ...extra};
+  return {...a, candidateIds: extra.candidateIds ?? a.candidates.map(pid)};
 }
 
 function merge(extra: Partial<MergeResult> = {}): MergeResult {
@@ -52,7 +55,7 @@ describe('Import', () => {
   afterEach(() => http.verify());
 
   const accountsCall = () => http.expectOne('/api/banks/transactions/accounts');
-  const recentCall = (limit = '5') =>
+  const recentCall = (limit = '4') =>
     http.expectOne(r => r.url === '/api/imports/recent' && r.params.get('limit') === limit);
 
   function open(accounts: string[] = ['Conto di prova'], recent: RecentImport[] = []) {
@@ -91,7 +94,7 @@ describe('Import', () => {
     // first what they are, then where to put them; the file input is hidden behind a button in the app's words
     const mode = el.querySelector<HTMLSelectElement>('#import-mode')!;
     expect(text(el.querySelector('label[for=import-mode]'))).toBe('What they are');
-    expect(text(mode.options[0])).toBe('Recognise them for me (recommended)');
+    expect(text(mode.options[0])).toBe('Recognise them (recommended)');
     expect(Array.from(mode.querySelectorAll('optgroup')).map(g => g.label)).toEqual(['Bank', 'Investments', 'Salary', 'Crypto']);
     expect(Array.from(mode.options).map(text)).toContain('Hype: statements or list of movements (PDF)');
     expect(Array.from(mode.options).map(text)).toContain('Degiro: portfolio, check only (CSV)');
@@ -129,24 +132,30 @@ describe('Import', () => {
 
     const [r1, r2, r3] = rowsOf(el);
     expect(text(r1.querySelector('.kind'))).toBe('Revolut: account statement (CSV)');
+    // ready: the tick, nothing asked of the user
+    expect(r1.querySelector('.kind.sure')).not.toBeNull();
+    expect(r1.classList).not.toContain('turn');
+    expect(r1.querySelector('.tag')).toBeNull();
     expect(text(r1.querySelector('.into'))).toBe('Into Revolut prova · Change · revolut.csv');
     expect(text(r1.querySelector('.lead'))).toBe('94 new, 126 already there, 8 to look at by hand');
-    expect(text(r1)).toContain('The missing ones go from 1 Oct 2026 to 30 Nov 2026');
+    expect(text(r1)).toContain('The new ones go from 1 Oct 2026 to 30 Nov 2026: €1,610.01 in, €1,295.69 out.');
     const look = r1.querySelector<HTMLDetailsElement>('details.look')!;
     expect(look.open).toBe(false);
     expect(text(look.querySelector('summary'))).toBe("8 not added: look at them in the account's movements");
-    expect(look.querySelector('a')?.getAttribute('href')).toBe('/accounts/' + accountPageId('Revolut prova'));
-    expect(text(r2.querySelector('.into'))).toBe('Into Unicredit');
+    expect(look.querySelector('a')?.getAttribute('href')).toBe('/accounts/p-revolut-prova');
+    expect(text(r2.querySelector('.into'))).toBe('Into Unicredit (named in the file)');
     expect(button(r2, 'Change')).toBeUndefined();
     expect(text(r2.querySelector('.lead'))).toBe('3 new, 2 already there');
     expect(text(r2)).toContain('5 movements in the file, from 1 Nov 2026 to 20 Nov 2026.');
     expect(text(r3.querySelector('.kind'))).toBe('Not recognised');
     expect(text(r3.querySelector('label'))).toBe('What it is');
-    expect(text(r3.querySelector('select option'))).toBe('Choose...');
+    expect(text(r3.querySelector('select option'))).toBe('Choose what it is...');
     expect(button(r3, 'Import')).toBeUndefined();
+    expect(r3.classList).toContain('turn');
+    expect(text(r3.querySelector('.tag'))).toBe('Your turn');
     expect(text(button(r3, 'Remove'))).toBe('Remove · photo.png');
-    expect(text(el.querySelector('.summary'))).toBe('Ready: 97 movements. 1 to choose.');
-    expect(text(allButton(el))).toBe('Import 2 files');
+    expect(text(el.querySelector('.summary'))).toBe('Ready: 97 movements from 2 files. Still to do: 1 choice.');
+    expect(text(allButton(el))).toBe('Import 2 files (97 movements)');
     expect(allButton(el).disabled).toBe(false);
 
     // the account changed: the same file checked again into the other one
@@ -167,18 +176,27 @@ describe('Import', () => {
     fixture.detectChanges();
     const row = rowsOf(el)[0];
     expect(text(row.querySelector('label'))).toBe('Into which account?');
-    expect(text(row.querySelector('.flagged'))).toBe('More than one account could fit: the best one is chosen.');
+    expect(text(row.querySelector('.flagged'))).toBe('More than one account could fit. Is it this one?');
     expect(row.querySelector<HTMLSelectElement>('select')!.value).toBe('Revolut prova');
-    expect(text(el.querySelector('.summary'))).toBe('Nothing ready to import yet. 1 to check first.');
+    expect(text(el.querySelector('.summary'))).toBe('Nothing ready to import yet. Still to do: 1 account to confirm.');
     expect(text(allButton(el))).toBe('Nothing to import yet');
     expect(allButton(el).disabled).toBe(true);
-    expect(button(row, 'Import this file')!.disabled).toBe(true);
+    // it waits for the user: the accent, the tag, no tick, the yes as the one filled button, and why the import waits
+    expect(row.classList).toContain('turn');
+    expect(text(row.querySelector('.tag'))).toBe('Your turn');
+    expect(row.querySelector('.kind.sure')).toBeNull();
+    expect(Array.from(row.querySelectorAll('button.primary')).map(text)).toEqual(['Yes, Revolut prova']);
+    const imp = button(row, 'Import this file')!;
+    expect(imp.disabled).toBe(true);
+    expect(text(row.querySelector('#' + imp.getAttribute('aria-describedby')))).toBe('Confirm the account first.');
 
     button(row, 'Yes, Revolut prova')!.click();
     fixture.detectChanges();
     expect(text(rowsOf(el)[0].querySelector('.into'))).toBe('Into Revolut prova · Change · revolut.csv');
-    expect(text(el.querySelector('.summary'))).toBe('Ready: 94 movements.');
-    expect(text(allButton(el))).toBe('Import 1 file');
+    expect(text(el.querySelector('.summary'))).toBe('Ready: 94 movements from 1 file.');
+    expect(text(allButton(el))).toBe('Import 1 file (94 movements)');
+    expect(rowsOf(el)[0].classList).not.toContain('turn');
+    expect(rowsOf(el)[0].querySelector('.kind.sure')).not.toBeNull();
   });
 
   it('a kind chosen at the top is forced on every file, and choosing another checks them again', async () => {
@@ -198,7 +216,9 @@ describe('Import', () => {
     fixture.detectChanges();
     expect(text(el.querySelector('.lead'))).toBe('1 new, 2 already there');
     expect(text(el.querySelector('app-import-preview .bad'))).toContain('1 new rows look like rows already here');
-    expect(text(el.querySelector('.summary'))).toBe('Ready: 1 trade.');
+    expect(text(el.querySelector('.summary'))).toBe('Ready: 1 trade from 1 file.');
+    // not movements: the files only
+    expect(text(allButton(el))).toBe('Import 1 file');
 
     choose(el.querySelector('#import-mode'), 'DEGIRO_PORTFOLIO');
     fixture.detectChanges();
@@ -211,15 +231,17 @@ describe('Import', () => {
   it('an unknown file is never imported; once its kind is chosen it is checked', () => {
     const {fixture, el, drop} = open();
     drop([file('notes.txt')], [detected('notes.txt')]);
-    expect(text(el.querySelector('.summary'))).toBe('Nothing ready to import yet. 1 to choose.');
+    expect(text(el.querySelector('.summary'))).toBe('Nothing ready to import yet. Still to do: 1 choice.');
     expect(text(rowsOf(el)[0])).toContain('Choose what it is, or remove it.');
     choose(rowsOf(el)[0].querySelector('select'), 'UNICREDIT');
     fixture.detectChanges();
     const dry = http.expectOne('/api/banks/transactions/Unicredit/upload');
     expect(form(dry).get('dryRun')).toBe('true');
-    dry.flush({message: 'Not a file of Unicredit'}, {status: 400, statusText: 'Bad Request'});
+    // the bank was chosen by the user: the text says to check it
+    dry.flush({code: 'FILE_UNREADABLE', bank: 'Unicredit', message: 'bad header'}, {status: 400, statusText: 'Bad Request'});
     fixture.detectChanges();
-    expect(text(rowsOf(el)[0].querySelector('[role=alert]'))).toBe('Error: Not a file of Unicredit');
+    expect(text(rowsOf(el)[0].querySelector('[role=alert]')))
+      .toBe('The file could not be read as an export of Unicredit: check the bank chosen and the file.');
     expect(text(el.querySelector('.summary'))).toBe('Nothing ready to import yet. 1 with an error.');
     button(rowsOf(el)[0], 'Remove')!.click();
     fixture.detectChanges();
@@ -240,7 +262,10 @@ describe('Import', () => {
     expect(text(row.querySelector('label'))).toBe('Is it this kind of file?');
     expect(text(button(row, 'Yes,'))).toBe('Yes, Revolut: account statement (CSV)');
     expect(row.querySelector<HTMLInputElement>('input[type=text]')!.value).toBe('Revolut');
-    expect(text(el.querySelector('.summary'))).toBe('Nothing ready to import yet. 1 to check first.');
+    expect(text(el.querySelector('.summary'))).toBe('Nothing ready to import yet. Still to do: 1 choice.');
+    expect(Array.from(row.querySelectorAll('button.primary')).map(text)).toEqual(['Yes, Revolut: account statement (CSV)']);
+    const imp = button(row, 'Import this file')!;
+    expect(text(row.querySelector('#' + imp.getAttribute('aria-describedby')))).toBe('Choose what it is first.');
 
     choose(row.querySelector('select'), 'REVOLUT_CRYPTO');
     fixture.detectChanges();
@@ -254,7 +279,7 @@ describe('Import', () => {
     expect(text(now.querySelector('.kind'))).toBe('Crypto: Revolut statement (CSV)');
     expect(now.querySelector('.into, input[type=text]')).toBeNull();
     expect(text(now)).toContain('deposited 1 · sold 2');
-    expect(text(el.querySelector('.summary'))).toBe('Ready: 8 crypto movements.');
+    expect(text(el.querySelector('.summary'))).toBe('Ready: 8 crypto movements from 1 file.');
   });
 
   it('the Hype files of one account go in one request, shown as one row, with the opening check', () => {
@@ -273,16 +298,19 @@ describe('Import', () => {
       {file: 'hype-2020.pdf', format: 'YEARLY', from: '2020-01-01', to: '2020-12-31', opening: 314.32, closing: 500,
         totalIn: null, totalOut: null, movements: 40, sum: null, ok: true, error: null},
       {file: 'lista.pdf', format: 'MOVEMENTS', from: '2021-01-01', to: '2021-06-30', opening: null, closing: null,
-        totalIn: 100, totalOut: 50, movements: 54, sum: null, ok: true, error: null}]};
+        totalIn: 100, totalOut: 50, movements: 54, sum: null, ok: true, error: null},
+      {file: 'lista-bis.pdf', format: 'MOVEMENTS', from: '2021-01-01', to: '2021-03-31', opening: null, closing: null,
+        totalIn: 10, totalOut: 5, movements: 9, sum: null, ok: false, error: 'OVERLAPS'}]};
     dry.flush(result);
     fixture.detectChanges();
     const row = rowsOf(el)[0];
     expect(Array.from(row.querySelectorAll('.names .name')).map(text)).toEqual(['hype-2020.pdf', 'lista.pdf']);
     expect(text(row.querySelector('.kind'))).toBe('Hype: statements or list of movements (PDF)');
     expect(text(row.querySelector('app-import-preview .good'))).toBe('Opening balance matches the account: €314.32.');
-    expect(row.querySelectorAll('.files li').length).toBe(2);
+    expect(row.querySelectorAll('.files li').length).toBe(3);
+    expect(text(row.querySelectorAll('.files li')[2])).toContain('Skipped: the other file already covers these days.');
     expect(text(button(row, 'Import these files'))).toBe('Import these files');
-    expect(text(allButton(el))).toBe('Import 2 files');
+    expect(text(allButton(el))).toBe('Import 2 files (94 movements)');
   });
 
   it('a Degiro portfolio is only compared: no account, no import, not counted', async () => {
@@ -298,12 +326,18 @@ describe('Import', () => {
     fixture.detectChanges();
     const row = rowsOf(el)[0];
     expect(text(row.querySelector('.kind'))).toBe('Degiro: portfolio (check only)');
+    // a neutral badge: nothing to import, nothing to do
+    expect(row.querySelector('.kind.sure, .kind.flag, .kind.unknown')).toBeNull();
+    expect(row.classList).not.toContain('turn');
     expect(row.querySelector('.into')).toBeNull();
+    // what it is for, right under the name
+    expect(text(row.querySelector('.names .small'))).toBe('Nothing to import: this file is only compared.');
     expect(text(row.querySelector('app-import-preview .bad'))).toBe('1 difference with your holdings.');
     const details = row.querySelector<HTMLDetailsElement>('details')!;
     expect(details.open).toBe(false);
-    expect(text(details.querySelector('li.off'))).toContain('Degiro 4 · here 5 · difference 1');
-    expect(text(row)).toContain('Nothing to import: this file is only compared.');
+    expect(text(details.querySelector('summary'))).toBe('See each security');
+    expect(text(details.querySelector('li.off'))).toContain('In the file: 4 · here: 5');
+    expect(text(details.querySelector('li.off'))).not.toContain('difference');
     expect(button(row, 'Import')).toBeUndefined();
     expect(text(el.querySelector('.summary'))).toBe('Nothing ready to import yet.');
     expect(text(allButton(el))).toBe('Nothing to import yet');
@@ -337,15 +371,21 @@ describe('Import', () => {
     await tick();
     fixture.detectChanges();
     const row = rowsOf(el)[0];
-    expect(text(row.querySelector('.good'))).toBe('94 added, 8 to look at');
+    expect(text(row.querySelector('.good'))).toBe('Imported: 94 added, 8 to look at');
     expect(text(row)).toContain('Balance checked against the statement on 30 days');
-    expect(row.querySelector('a')?.getAttribute('href')).toBe('/accounts/' + accountPageId('Revolut prova'));
+    expect(row.querySelector('a')?.getAttribute('href')).toBe('/accounts/p-revolut-prova');
+    // an imported row is only hidden from the list
+    expect(button(row, 'Remove')).toBeUndefined();
+    expect(text(button(row, 'Hide'))).toBe('Hide · revolut.csv');
     expect(text(el.querySelector('.note'))).toBe('Import done: the result is under each file.');
     recentCall().flush([{id: 3, at: '2026-12-04T12:55:01Z', kind: 'REVOLUT', files: 1, fileNames: ['revolut.csv'],
       account: 'Revolut prova', added: 94, matched: 126, ambiguous: 8, ok: true, note: null}]);
     accountsCall().flush(['Revolut prova']);
     fixture.detectChanges();
     expect(text(el.querySelector('app-import-recent li .result'))).toBe('94 added, 8 to look at');
+    button(rowsOf(el)[0], 'Hide')!.click();
+    fixture.detectChanges();
+    expect(rowsOf(el).length).toBe(0);
   });
 
   it('the recent imports: when, which files, what, where, the result; all of them on request', () => {
@@ -360,22 +400,24 @@ describe('Import', () => {
         added: 0, matched: 0, ambiguous: 0, ok: false, note: null},
       {id: 1, at: '2026-11-30T09:15:00Z', kind: 'SOMETHING_NEW', files: 1, fileNames: ['x.csv'], account: null,
         added: 1, matched: 0, ambiguous: 0, ok: true, note: null}];
-    const {fixture, el} = open(['Conto di prova'], recent);
-    const lines = Array.from(el.querySelectorAll('app-import-recent li'));
-    expect(lines.length).toBe(5);
-    expect(text(lines[0].querySelector('.files'))).toBe('lista.pdf');
-    expect(text(lines[0].querySelector('.meta'))).toBe('Hype: list of movements (PDF) · Hype');
-    expect(text(lines[0].querySelector('.result'))).toBe('94 added');
+    const {fixture, el} = open(['Conto di prova'], recent.slice(0, 4));
+    let lines = Array.from(el.querySelectorAll('app-import-recent li'));
+    // three lines; a fourth was there, so "Show all"
+    expect(lines.length).toBe(3);
+    expect(text(lines[0].querySelector('.files'))).toBe('lista.pdf → into Hype');
+    expect(text(lines[0].querySelector('.meta'))).toBe('Hype: list of movements (PDF)');
+    expect(text(lines[0].querySelector('.line'))).toMatch(/^4 Dec 2026.*·\s*94 added$/);
     expect(text(lines[1].querySelector('.files'))).toBe('12 files');
     expect(text(lines[1].querySelector('.meta'))).toBe('Payslip (PDF)');
     expect(text(lines[2].querySelector('.result'))).toBe('12 added, 2 to look at');
-    expect(text(lines[3].querySelector('.result'))).toBe('Failed');
-    expect(lines[3].querySelector('.result.bad')).not.toBeNull();
-    expect(text(lines[4].querySelector('.meta'))).toBe('SOMETHING_NEW');
-    expect(text(lines[0].querySelector('.when'))).toContain('4 Dec 2026');
     button(el.querySelector('app-import-recent')!, 'Show all')!.click();
     recentCall('100').flush(recent);
     fixture.detectChanges();
+    lines = Array.from(el.querySelectorAll('app-import-recent li'));
+    expect(lines.length).toBe(5);
+    expect(text(lines[3].querySelector('.result'))).toBe('Failed');
+    expect(lines[3].querySelector('.result.bad')).not.toBeNull();
+    expect(text(lines[4].querySelector('.meta'))).toBe('SOMETHING_NEW');
     expect(button(el.querySelector('app-import-recent')!, 'Show all')).toBeUndefined();
   });
 
@@ -418,9 +460,9 @@ describe('Import', () => {
       {code: 'FILE_UNREADABLE', bank: 'Unicredit', message: 'Cannot read the Unicredit file: bad header'},
       {status: 400, statusText: 'Bad Request'});
     fixture.detectChanges();
-    expect(text(rowsOf(el)[0].querySelector('[role=alert]')))
-      .toBe('Non sono riuscito a leggere il file come export di Unicredit: controlla la banca scelta e il file.');
-    expect(text(rowsOf(el)[0].querySelector('.into'))).toBe('Nel conto Unicredit');
+    // recognised by the app, not chosen: no bank to check, the plain words
+    expect(text(rowsOf(el)[0].querySelector('[role=alert]'))).toBe('Non si riesce a leggere il file.');
+    expect(text(rowsOf(el)[0].querySelector('.into'))).toBe('Nel conto Unicredit (indicato nel file)');
 
     page.rows()[0].value = '10';
     page.saveBalances();
@@ -439,11 +481,33 @@ describe('Import', () => {
     expect(parseAmount('')).toBeNull();
   });
 
-  it('the id of an account page is worked out as the server does (SHA-256 of the name)', () => {
-    expect(accountPageId('abc')).toBe('ba7816bf8f01');
-    // two blocks of 64 bytes
-    expect(accountPageId('abcdbcdecdefdefgefghfghighijhijkijkljklmmnomnopnopq')).toBe('d17ddb2e3c6e');
-    expect(accountPageId('Revolut prova')).toBe('3aae3f6f786a');
+  it('a kind of the server this page does not know yet: shown as such, never checked or imported', () => {
+    const {fixture, el, drop} = open();
+    drop([file('fund.pdf')], [detected('fund.pdf', {kind: 'PENSION_STATEMENT', sure: true, reason: null,
+      others: ['ANOTHER_NEW_KIND']})]);
+    // no dry run either: http.verify() after the test
+    const row = rowsOf(el)[0];
+    expect(text(row.querySelector('.kind'))).toBe('Recognised as a kind this page does not handle yet');
+    expect(row.querySelector('select')).toBeNull();
+    expect(button(row, 'Import')).toBeUndefined();
+    expect(row.classList).not.toContain('turn');
+    expect(text(el.querySelector('.summary'))).toBe('Nothing ready to import yet.');
+    expect(allButton(el).disabled).toBe(true);
+    button(row, 'Remove')!.click();
+    fixture.detectChanges();
+    expect(rowsOf(el).length).toBe(0);
+  });
+
+  it('the page of an account: by the id /detect gave; an account it did not name: the list', () => {
+    const {fixture, el, files, drop} = open(['Revolut prova', 'Revolut Bills']);
+    drop([file('revolut.csv')], [detected('revolut.csv', {kind: 'REVOLUT', reason: 'SEVERAL_ACCOUNTS',
+      account: into('Revolut prova', {candidates: ['Revolut prova', 'Revolut Bills']})})]);
+    http.expectOne('/api/imports/revolut/merge').flush(merge());
+    fixture.detectChanges();
+    expect(files.pageLink('Revolut Bills')).toEqual(['/accounts', 'p-revolut-bills']);
+    expect(files.pageLink('REVOLUT PROVA')).toEqual(['/accounts', 'p-revolut-prova']);
+    expect(files.pageLink('Intesa Salvadanaio')).toEqual(['/accounts']);
+    expect(el.querySelector('details.look a')?.getAttribute('href')).toBe('/accounts/p-revolut-prova');
   });
 });
 
@@ -483,7 +547,7 @@ describe('Import from a link', () => {
     dry.flush({dryRun: true, rows: 1, from: '2024-01-31', to: '2024-01-31', replaced: 0});
     harness.detectChanges();
     expect(text(row.querySelector('.lead'))).toBe('1 new, 0 already there');
-    expect(text(el.querySelector('.summary'))).toBe('Ready: 1 price.');
+    expect(text(el.querySelector('.summary'))).toBe('Ready: 1 price from 1 file.');
   });
 
   it('?type= of a kind a choice covers (a crypto exchange): that choice', async () => {
