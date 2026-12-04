@@ -21,6 +21,7 @@ import {CostsPageComponent} from './costs/costs-page.component';
 import {RulesPageComponent} from './costs/rules-page.component';
 import {UncategorizedPageComponent} from './costs/uncategorized-page.component';
 import {DemoStartComponent} from './demo/demo-start.component';
+import {SalaryPageComponent} from './salary/salary-page.component';
 
 /** One address per section (see nav.ts for the menus). */
 export const routes: Routes = [
@@ -36,6 +37,8 @@ export const routes: Routes = [
   {path: 'accounts', component: AccountsPageComponent, canActivate: [authGuard]},
   {path: 'accounts/:id', component: AccountPageComponent, canActivate: [authGuard]},
   {path: 'investments', component: InvestmentsPageComponent, canActivate: [authGuard]},
+  // the payslips month by month, checked against the bank and the yearly certificate; their import
+  {path: 'salary', component: SalaryPageComponent, canActivate: [authGuard]},
   // the crypto at each exchange: holdings, value over time, gains, rewards; the files of the exchanges merged in
   {path: 'crypto', component: CryptoPageComponent, canActivate: [authGuard]},
   // fixed costs, the categories and their rules, the movements still without a category
