@@ -112,25 +112,67 @@ describe('Salary page', () => {
         {month: '2030-12', payslips: 130, fundDay: '2031-01-31', fund: 130, status: 'RECEIVED', lag: 1, difference: null},
         {month: '2031-06', payslips: 100, fundDay: null, fund: null, status: 'MISSING', lag: null, difference: null},
         {month: '2031-12', payslips: 30, fundDay: null, fund: null, status: 'NOT_COVERED', lag: null, difference: null}],
-      unmatched: []};
+      unmatched: [
+        // a month with no payslip imported: a reason of its year, not a thing to look at
+        {day: '2031-03-31', amount: 40, pending: false, status: 'NO_PAYSLIP'},
+        {day: '2031-09-30', amount: 12, pending: false, status: 'NOT_MATCHED'}]};
     http.expectOne('/api/salary').flush({...overview(), tfrCheck: check});
     http.expectOne('/api/pension-funds').flush([]);
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
     const card = el.querySelector('section[aria-labelledby=salary-tfr]') as HTMLElement;
     expect(text(card)).toContain('one month later');
-    expect(text(card.querySelector('.verdict.bad'))).toContain('Not explained by the statements');
+    expect(text(card)).toContain('TFR on the payslips, Jan 2030 – Dec 2031');
+    // the direction said in words, never a sign
+    expect(text(card.querySelector('.verdict.bad'))).toContain('€100.00 of payslip TFR has not reached the fund');
+    expect(text(card)).not.toContain('+€');
     const years = Array.from(card.querySelectorAll('.tfr-years > li')).map(text);
     expect(years[0]).toContain('2031');
-    expect(years[0]).toContain('is TFR of the year before');
-    expect(years[0]).toContain('not explained');
-    expect(years[1]).toContain('reached the fund the year after');
-    expect(years[1]).toContain('fees taken');
+    expect(years[0]).toContain('€130.00 of 2030 TFR reached the fund in 2031');
+    expect(years[0]).toContain('€100.00 not received by the fund');
+    expect(years[1]).toContain('€130.00 of 2030 TFR reached the fund in 2031 (December');
+    expect(years[1]).toContain('Fees taken by the fund');
+    // no line of zeros: no employer row
+    expect(years[1]).not.toContain('Employer and other');
     expect(card.querySelectorAll('.tfr-years li.bad').length).toBe(1);
-    expect(text(card)).toContain('To look at');
-    expect(text(card)).toContain('not at the fund although a statement covers it');
-    expect(text(el.querySelector('.tiles'))).toContain('3 to look at');
-    expect(text(el.querySelector('.tiles'))).toContain('Pension fund: +€100.00 of TFR not explained');
+    const issues = Array.from(card.querySelectorAll('h3 + ul.checks li.bad')).map(text);
+    expect(issues).toEqual([expect.stringContaining('June 2031: €100.00 on the payslip never reached the fund'),
+      expect.stringContaining('the fund received €12.00 of TFR that matches no payslip')]);
+    expect(text(card)).toContain('1 month of payslips not covered by the imported statements: €30.00 of TFR, not checked');
+    expect(text(card.querySelector('.tfr-months summary'))).toContain('Month by month: 2 months, 1 to look at');
+    expect(card.querySelectorAll('.tfr-months li').length).toBe(2);
+    expect(text(card)).toContain('The statement of 31 Dec 2031 says €520.00 of TFR has been paid in since you joined. '
+      + 'Your own contributions: €25.00.');
+    expect(text(card)).not.toContain('From the employer');
+    // the two things to look at count in the tile, as the bank and the CU ones do
+    expect(text(el.querySelector('.tiles'))).toContain('4 to look at');
+    expect(text(el.querySelector('.tiles'))).toContain('Pension fund: €100.00 of TFR not received');
+  });
+
+  it('says the TFR matches up to the last statement when everything is explained, and what to import next', () => {
+    const fixture = TestBed.createComponent(SalaryPageComponent);
+    fixture.detectChanges();
+    const check: TfrCheck = {coveredFrom: '2030-01-01', coveredTo: '2030-12-31', usualLag: 1, payslips: 130, fund: 130,
+      notCovered: 0, noPayslip: 0, unexplained: 0, employee: 0, employer: 0, other: 0, fees: 0, pending: 0,
+      latest: {year: 2030, startDay: null, day: '2030-12-31', value: 131, tfrTotal: 130, employeeTotal: 0,
+        employerTotal: 0, otherTotal: 0},
+      years: [{year: 2030, payslips: 130, fund: 130, toLaterYears: 0, fromEarlierYears: 0, notCovered: 0, noPayslip: 0,
+        unexplained: 0, employee: 0, employer: 0, other: 0, fees: 0, pending: 0, valueDay: '2030-12-31', value: 131}],
+      months: [
+        {month: '2030-11', payslips: 130, fundDay: '2030-12-31', fund: 130, status: 'RECEIVED', lag: 1, difference: null},
+        {month: '2031-01', payslips: 140, fundDay: null, fund: null, status: 'NOT_COVERED', lag: null, difference: null}],
+      unmatched: []};
+    http.expectOne('/api/salary').flush({...overview(), tfrCheck: check});
+    http.expectOne('/api/pension-funds').flush([]);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const card = el.querySelector('section[aria-labelledby=salary-tfr]') as HTMLElement;
+    expect(card.querySelector('.verdict.bad')).toBeNull();
+    expect(text(card.querySelector('.verdict'))).toContain('Every difference is explained by the statements');
+    expect(text(card)).toContain('Import the fund\'s 2031 statement to check the months after 31 Dec 2030.');
+    expect(text(card)).not.toContain('Your own contributions');
+    expect(text(card.querySelector('.tfr-months summary'))).toContain('Month by month: 1 month');
+    expect(text(el.querySelector('.tiles'))).toContain('Pension fund: TFR matches up to 31 Dec 2030');
   });
 
   it('has no TFR card without a statement of the fund', () => {
