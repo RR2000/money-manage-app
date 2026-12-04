@@ -1,4 +1,4 @@
-import {Component, computed, inject, OnInit, signal} from '@angular/core';
+import {Component, computed, ElementRef, inject, OnInit, signal, viewChild} from '@angular/core';
 import {I18nService} from '../i18n/i18n.service';
 import {TPipe} from '../i18n/t.pipe';
 import {MessageKey} from '../i18n/messages.en';
@@ -34,7 +34,7 @@ import {
               <div class="tile"><span class="label">{{ 'salary.yearNet' | t: {year: y.year} }}</span>
                 <strong>{{ money(y.net) }}</strong></div>
             }
-            <div class="tile"><span class="label">{{ 'salary.tfrToFund' | t }}</span><strong>{{ money(d.tfrToFund) }}</strong></div>
+            <div class="tile"><span class="label">{{ 'salary.tfrToFundAll' | t }}</span><strong>{{ money(d.tfrToFund) }}</strong></div>
           </section>
         }
         @if (chart().labels.length > 1) {
@@ -50,7 +50,7 @@ import {
             @for (y of yearsNewest(); track y.year) {
               <li>
                 <div class="row"><b>{{ y.year }}</b>
-                  <span class="small">{{ 'salary.year.count' | t: {count: y.payslips} }}</span></div>
+                  <span class="small">{{ (y.payslips === 1 ? 'salary.year.count.one' : 'salary.year.count') | t: {count: y.payslips} }}</span></div>
                 <p class="figures">{{ 'salary.year.figures' | t: {gross: money(y.gross), net: money(y.net),
                   tax: money(y.incomeTax), social: money(y.social), tfr: money(y.tfrToFund)} }}</p>
                 @if (y.certificateId === null) {
@@ -82,6 +82,7 @@ import {
                     <span class="net">{{ money(m.net) }}</span>
                     <span class="bank" [class.bad]="bankBad(m)">
                       <app-icon [name]="m.bank ? (bankBad(m) ? 'warn' : 'ok') : 'info'"/>{{ bankText(m) }}</span>
+                    <app-icon class="chev" name="chevronRight"/>
                   </summary>
                   <dl>
                     <div><dt>{{ 'salary.gross' | t }}</dt><dd>{{ money(m.gross) }}</dd></div>
@@ -94,7 +95,7 @@ import {
                     @if (m.tfrToFund) {<div><dt>{{ 'salary.tfrToFund' | t }}</dt><dd>{{ money(m.tfrToFund) }}</dd></div>}
                     @if (m.tfrToTreasury) {<div><dt>{{ 'salary.tfrToTreasury' | t }}</dt><dd>{{ money(m.tfrToTreasury) }}</dd></div>}
                     @if (m.payDay) {<div><dt>{{ 'salary.payDay' | t }}</dt><dd>{{ i18n.date(m.payDay) }}</dd></div>}
-                    <div><dt>{{ 'salary.employer' | t }}</dt><dd>{{ m.employer }}</dd></div>
+                    <div><dt>{{ 'salary.employer' | t }}</dt><dd class="text">{{ m.employer }}</dd></div>
                   </dl>
                 </details>
               </li>
@@ -110,7 +111,7 @@ import {
         <p class="small">{{ 'salary.import.text' | t }}</p>
         <div class="form">
           <label for="salary-files">{{ 'salary.import.files' | t }}</label>
-          <input id="salary-files" type="file" multiple accept=".pdf,application/pdf" (change)="picked($any($event.target).files)">
+          <input #fileInput id="salary-files" type="file" multiple accept=".pdf,application/pdf" (change)="picked($any($event.target).files)">
           <div class="buttons">
             <button type="button" class="btn primary" (click)="check()" [disabled]="busy() || !files.length">
               {{ (busy() ? 'common.wait' : 'salary.import.check') | t }}</button>
@@ -130,7 +131,7 @@ import {
           </ul>
           @if (r.dryRun && (r.payslipsAdded || r.certificatesAdded)) {
             <button type="button" class="btn primary" (click)="write()" [disabled]="busy()">
-              {{ (busy() ? 'common.wait' : 'salary.import.add') | t: {payslips: r.payslipsAdded, certificates: r.certificatesAdded} }}</button>
+              {{ busy() ? ('common.wait' | t) : ('salary.import.add' | t: {what: what(r.payslipsAdded, r.certificatesAdded)}) }}</button>
           } @else if (r.dryRun) {
             <p class="small">{{ 'salary.import.nothing' | t }}</p>
           }
@@ -146,10 +147,13 @@ import {
               <li>
                 <div class="row"><b>{{ f.name }}</b>
                   <button type="button" class="btn" (click)="estimate(f)" [disabled]="pensionBusy()">
-                    {{ 'salary.pension.check' | t }}</button></div>
+                    {{ (pensionBusy() ? 'common.wait' : 'salary.pension.check') | t }}</button></div>
                 @if (pension(); as p) {
                   @if (p.fundId === f.id) {
-                    <p>{{ 'salary.pension.paid' | t: {payslips: money(p.fromPayslips), total: money(p.contributed), months: p.rows.length} }}</p>
+                    <p>{{ 'salary.pension.paid' | t: {payslips: money(p.fromPayslips), months: p.rows.length} }}</p>
+                    @if (p.contributed - p.fromPayslips >= 0.005) {
+                      <p class="small">{{ 'salary.pension.after' | t: {total: money(p.contributed)} }}</p>
+                    }
                     @if (p.statementDay) {
                       <p [class.bad]="p.difference !== null && p.difference !== 0">
                         {{ 'salary.pension.statement' | t: {day: i18n.date(p.statementDay), contributed: maybe(p.statementContributed),
@@ -158,7 +162,7 @@ import {
                     }
                     @if (p.dryRun) {
                       <button type="button" class="btn primary" (click)="replaceEstimate(f)" [disabled]="pensionBusy()">
-                        {{ 'salary.pension.replace' | t: {count: p.rows.length} }}</button>
+                        {{ pensionBusy() ? ('common.wait' | t) : ('salary.pension.replace' | t: {count: p.rows.length}) }}</button>
                     }
                   }
                 }
@@ -186,22 +190,29 @@ import {
     .checks li app-icon, .files li app-icon, .bank app-icon { color: var(--good); }
     .bad, .bad app-icon, .checks li.bad app-icon, .files li.bad app-icon, .bank.bad app-icon { color: var(--bad); }
     details { border-top: 1px solid var(--line); padding: 6px 0; min-width: 0; }
-    summary { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; cursor: pointer; min-height: 44px; }
+    summary { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; cursor: pointer; min-height: 44px;
+      list-style: none; position: relative; padding-right: 28px; }
+    summary::-webkit-details-marker { display: none; }
+    summary .chev { position: absolute; right: 0; top: 12px; color: var(--muted); transition: transform .15s; }
+    details[open] summary .chev { transform: rotate(90deg); }
     summary .what { flex: 1 1 140px; }
     summary .net { font-weight: 700; font-variant-numeric: tabular-nums; }
     summary .bank { flex: 1 1 100%; color: var(--muted); font-size: .85rem; }
-    dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 6px 16px; margin: 8px 0 0; }
+    dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 6px 16px; margin: 8px 0 0; }
     dl div { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
     dt { color: var(--muted); }
-    dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
-    .form { display: grid; gap: 8px; margin-top: 12px; }
-    .form input[type=file] { max-width: 100%; }
+    dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+    dd.text { white-space: normal; overflow-wrap: anywhere; }
+    .form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 12px; }
+    .form input[type=file] { width: 100%; min-width: 0; max-width: 100%; }
     label { font-size: .84rem; font-weight: 600; }
     .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
     .alert { display: flex; gap: 6px; align-items: flex-start; margin: 8px 0 0; color: var(--bad); font-weight: 600; }
     .status { display: flex; gap: 6px; align-items: center; margin: 8px 0 0; color: var(--good); font-weight: 600; }
     .status:empty { display: none; }
     .files { margin-top: 8px; }
+    .funds p { margin: 4px 0 0; }
+    .card > .btn.primary, .funds .btn.primary { justify-self: start; margin-top: 8px; }
     .btn { min-height: 44px; }
   `]
 })
@@ -221,6 +232,7 @@ export class SalaryPageComponent implements OnInit {
   readonly pensionError = signal('');
   readonly pensionStatus = signal('');
   files: File[] = [];
+  private fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
 
   readonly monthsNewest = computed(() => [...(this.data()?.months ?? [])].reverse());
   readonly yearsNewest = computed(() => [...(this.data()?.years ?? [])].reverse());
@@ -316,6 +328,14 @@ export class SalaryPageComponent implements OnInit {
     return period.endsWith('-13') ? `${month} · ${this.i18n.t('salary.thirteenth')}` : month;
   }
 
+  /** "13 payslips and 1 certificate" */
+  what(payslips: number, certificates: number): string {
+    const p = this.i18n.t(payslips === 1 ? 'salary.import.payslips.one' : 'salary.import.payslips', {count: payslips});
+    const c = this.i18n.t(certificates === 1 ? 'salary.import.certificates.one' : 'salary.import.certificates',
+      {count: certificates});
+    return this.i18n.t('salary.import.what', {payslips: p, certificates: c});
+  }
+
   statusKey(status: string): MessageKey {
     return `salary.status.${status}` as MessageKey;
   }
@@ -351,7 +371,14 @@ export class SalaryPageComponent implements OnInit {
         this.busy.set(false);
         this.result.set(r);
         if (!dryRun) {
-          this.status.set(this.i18n.t('salary.import.added', {payslips: r.payslipsAdded, certificates: r.certificatesAdded}));
+          // written: the list of the check is gone, the files too, only what was added stays
+          this.result.set(null);
+          this.files = [];
+          const input = this.fileInput()?.nativeElement;
+          if (input) {
+            input.value = '';
+          }
+          this.status.set(this.i18n.t('salary.import.added', {what: this.what(r.payslipsAdded, r.certificatesAdded)}));
           this.load();
         }
       },

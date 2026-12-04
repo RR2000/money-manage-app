@@ -105,7 +105,8 @@ describe('Salary page', () => {
     http.expectOne('/api/pension-funds').flush([]);
     fixture.detectChanges();
     expect(text(el.querySelector('section[aria-labelledby=salary-import] [role=status]')))
-      .toBe('1 payslips and 0 certificates added.');
+      .toBe('1 payslip and 0 certificates added.');
+    expect(el.querySelector('.files')).toBeNull();
   });
 
   it('compares a pension fund with the payslips, then replaces its estimate', () => {
