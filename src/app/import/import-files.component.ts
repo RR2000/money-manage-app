@@ -716,8 +716,23 @@ export class ImportFilesComponent implements OnInit, OnDestroy {
     this.changed(r);
   }
 
+  /**
+   * Another section of a Revolut statement (a pocket like "Bills (EUR)"): the account follows it when one of the
+   * accounts is named after it ("Revolut Bills"), else the best one the server found; the user says yes again.
+   */
   setProduct(r: ImportRow, product: string): void {
     r.product = product;
+    const a = r.account;
+    if (a && a.mode !== 'fixed') {
+      const named = accountForProduct(product, a.candidates.length ? a.candidates : this.accounts());
+      const name = named ?? a.candidates[0] ?? a.name;
+      if (name && (a.mode !== 'existing' || a.name !== name)) {
+        a.mode = 'existing';
+        a.name = name;
+        a.confirmed = false;
+        a.editing = false;
+      }
+    }
     this.check(r);
   }
 
@@ -1053,4 +1068,23 @@ function chunks(files: File[]): File[][] {
     out.push(current);
   }
   return out;
+}
+
+/** words of a Revolut section that say nothing about the pocket ("Personal Account (EUR)" names the main account) */
+const GENERIC_PRODUCT_WORDS = new Set(['personal', 'account', 'current', 'eur', 'pocket']);
+
+/**
+ * The account named after a section of a Revolut statement: "Bills (EUR)" -> "Revolut Bills", "Personal Account (NOK)"
+ * -> "Revolut NOK"; null when none or more than one is named after it.
+ */
+export function accountForProduct(product: string, accounts: readonly string[]): string | null {
+  const words = product.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !GENERIC_PRODUCT_WORDS.has(w));
+  if (!words.length) {
+    return null;
+  }
+  const named = accounts.filter(n => {
+    const name = n.toLowerCase().split(/[^a-z0-9]+/);
+    return words.some(w => name.includes(w));
+  });
+  return named.length === 1 ? named[0] : null;
 }
