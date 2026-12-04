@@ -1,4 +1,5 @@
-import {Component, computed, ElementRef, inject, OnInit, signal, viewChild} from '@angular/core';
+import {Component, computed, inject, OnInit, signal} from '@angular/core';
+import {RouterLink} from '@angular/router';
 import {I18nService} from '../i18n/i18n.service';
 import {TPipe} from '../i18n/t.pipe';
 import {MessageKey} from '../i18n/messages.en';
@@ -6,24 +7,22 @@ import {PageHeaderComponent} from '../ui/page-header.component';
 import {LoadState, LoadStateComponent} from '../ui/load-state.component';
 import {IconComponent} from '../ui/icon.component';
 import {ChartComponent, ChartSeries} from '../ui/chart.component';
-import {apiErrorCode} from '../i18n/api-errors';
 import {PensionFund, PensionService} from '../assets/pension.service';
-import {
-  PensionEstimate, SALARY_MAX_BYTES, SALARY_MAX_FILES, SalaryCheck, SalaryImport, SalaryMonth, SalaryOverview,
-  SalaryService
-} from './salary.service';
+import {PensionEstimate, SalaryCheck, SalaryMonth, SalaryOverview, SalaryService} from './salary.service';
 
 /**
  * /salary: the payslips month by month (gross, net, what was withheld, the TFR) with the bank credit of each pay day,
- * the years added up and checked against the yearly certificate (CU), the import of the PDFs (a check first, then only
- * what is not there yet is added), and a pension fund's estimate rebuilt from the TFR the payslips paid in.
+ * the years added up and checked against the yearly certificate (CU), and a pension fund's estimate rebuilt from the
+ * TFR the payslips paid in. The PDFs are imported on the import page.
  */
 @Component({
   selector: 'app-salary-page',
-  imports: [TPipe, PageHeaderComponent, LoadStateComponent, IconComponent, ChartComponent],
+  imports: [RouterLink, TPipe, PageHeaderComponent, LoadStateComponent, IconComponent, ChartComponent],
   template: `
     <div class="page">
-      <app-page-header [title]="'salary.title' | t" [subtitle]="'salary.subtitle' | t"/>
+      <app-page-header [title]="'salary.title' | t" [subtitle]="'salary.subtitle' | t">
+        <a class="btn" routerLink="/import"><app-icon name="import"/>{{ 'import.link' | t }}</a>
+      </app-page-header>
       @if (state() === 'ready' && data(); as d) {
         @if (latest(); as l) {
           <section class="tiles" [attr.aria-label]="'salary.totals' | t">
@@ -106,38 +105,6 @@ import {
         <section class="card"><app-load-state [state]="state()" [emptyText]="'salary.empty' | t" (retry)="load()"/></section>
       }
 
-      <section class="card" aria-labelledby="salary-import">
-        <h2 id="salary-import">{{ 'salary.import' | t }}</h2>
-        <p class="small">{{ 'salary.import.text' | t }}</p>
-        <div class="form">
-          <label for="salary-files">{{ 'salary.import.files' | t }}</label>
-          <input #fileInput id="salary-files" type="file" multiple accept=".pdf,application/pdf" (change)="picked($any($event.target).files)">
-          <div class="buttons">
-            <button type="button" class="btn primary" (click)="check()" [disabled]="busy() || !files.length">
-              {{ (busy() ? 'common.wait' : 'salary.import.check') | t }}</button>
-          </div>
-        </div>
-        @if (importError()) {<p class="alert" role="alert"><app-icon name="error"/><span>{{ importError() }}</span></p>}
-        <p class="status" role="status" aria-live="polite">@if (status()) {<app-icon name="ok"/><span>{{ status() }}</span>}</p>
-        @if (result(); as r) {
-          <ul class="files">
-            @for (f of r.files; track $index) {
-              <li [class.bad]="f.status !== 'NEW' && f.status !== 'THERE'">
-                <app-icon [name]="f.status === 'NEW' || f.status === 'THERE' ? 'ok' : 'warn'"/>
-                <span>{{ fileText(f.name, f.kind, f.period) }} · {{ statusKey(f.status) | t }}
-                  @if (f.net !== null) { · {{ 'salary.import.net' | t: {net: money(f.net)} }}}</span>
-              </li>
-            }
-          </ul>
-          @if (r.dryRun && (r.payslipsAdded || r.certificatesAdded)) {
-            <button type="button" class="btn primary" (click)="write()" [disabled]="busy()">
-              {{ busy() ? ('common.wait' | t) : ('salary.import.add' | t: {what: what(r.payslipsAdded, r.certificatesAdded)}) }}</button>
-          } @else if (r.dryRun) {
-            <p class="small">{{ 'salary.import.nothing' | t }}</p>
-          }
-        }
-      </section>
-
       @if (funds().length && data()?.months?.length) {
         <section class="card" aria-labelledby="salary-pension">
           <h2 id="salary-pension">{{ 'salary.pension' | t }}</h2>
@@ -182,13 +149,13 @@ import {
     .small, .figures { margin: 4px 0 0; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
     .figures { color: inherit; }
     ul { list-style: none; margin: 0; padding: 0; }
-    .years, .months, .funds, .files, .checks { display: grid; gap: 8px; min-width: 0; }
+    .years, .months, .funds, .checks { display: grid; gap: 8px; min-width: 0; }
     .years > li, .funds > li { display: grid; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line); min-width: 0; }
     .years > li:first-child, .funds > li:first-child { border-top: 0; }
     .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
-    .checks li, .files li, .bank { display: flex; gap: 6px; align-items: flex-start; overflow-wrap: anywhere; min-width: 0; }
-    .checks li app-icon, .files li app-icon, .bank app-icon { color: var(--good); }
-    .bad, .bad app-icon, .checks li.bad app-icon, .files li.bad app-icon, .bank.bad app-icon { color: var(--bad); }
+    .checks li, .bank { display: flex; gap: 6px; align-items: flex-start; overflow-wrap: anywhere; min-width: 0; }
+    .checks li app-icon, .bank app-icon { color: var(--good); }
+    .bad, .bad app-icon, .checks li.bad app-icon, .bank.bad app-icon { color: var(--bad); }
     details { border-top: 1px solid var(--line); padding: 6px 0; min-width: 0; }
     summary { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; cursor: pointer; min-height: 44px;
       list-style: none; position: relative; padding-right: 28px; }
@@ -203,14 +170,10 @@ import {
     dt { color: var(--muted); }
     dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
     dd.text { white-space: normal; overflow-wrap: anywhere; }
-    .form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 12px; }
-    .form input[type=file] { width: 100%; min-width: 0; max-width: 100%; }
-    label { font-size: .84rem; font-weight: 600; }
     .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
     .alert { display: flex; gap: 6px; align-items: flex-start; margin: 8px 0 0; color: var(--bad); font-weight: 600; }
     .status { display: flex; gap: 6px; align-items: center; margin: 8px 0 0; color: var(--good); font-weight: 600; }
     .status:empty { display: none; }
-    .files { margin-top: 8px; }
     .funds p { margin: 4px 0 0; }
     .card > .btn.primary, .funds .btn.primary { justify-self: start; margin-top: 8px; }
     .btn { min-height: 44px; }
@@ -222,17 +185,11 @@ export class SalaryPageComponent implements OnInit {
   private pensions = inject(PensionService);
   readonly state = signal<LoadState>('loading');
   readonly data = signal<SalaryOverview | null>(null);
-  readonly busy = signal(false);
-  readonly status = signal('');
-  readonly importError = signal('');
-  readonly result = signal<SalaryImport | null>(null);
   readonly funds = signal<PensionFund[]>([]);
   readonly pension = signal<PensionEstimate | null>(null);
   readonly pensionBusy = signal(false);
   readonly pensionError = signal('');
   readonly pensionStatus = signal('');
-  files: File[] = [];
-  private fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
 
   readonly monthsNewest = computed(() => [...(this.data()?.months ?? [])].reverse());
   readonly yearsNewest = computed(() => [...(this.data()?.years ?? [])].reverse());
@@ -315,80 +272,6 @@ export class SalaryPageComponent implements OnInit {
     const base = this.i18n.t(together ? 'salary.bank.together' : 'salary.bank.found',
       {account: m.bank.account, day: this.i18n.date(m.bank.day), amount: this.money(m.bank.amount)});
     return this.bankBad(m) ? base + ' · ' + this.i18n.t('salary.bank.diff', {diff: this.signed(m.bank.difference)}) : base;
-  }
-
-  fileText(name: string, kind: string | null, period: string | null): string {
-    if (!period) {
-      return name;
-    }
-    if (kind === 'CERTIFICATE') {
-      return this.i18n.t('salary.import.cu', {year: period});
-    }
-    const month = this.i18n.month(period.substring(0, 7));
-    return period.endsWith('-13') ? `${month} · ${this.i18n.t('salary.thirteenth')}` : month;
-  }
-
-  /** "13 payslips and 1 certificate" */
-  what(payslips: number, certificates: number): string {
-    const p = this.i18n.t(payslips === 1 ? 'salary.import.payslips.one' : 'salary.import.payslips', {count: payslips});
-    const c = this.i18n.t(certificates === 1 ? 'salary.import.certificates.one' : 'salary.import.certificates',
-      {count: certificates});
-    return this.i18n.t('salary.import.what', {payslips: p, certificates: c});
-  }
-
-  statusKey(status: string): MessageKey {
-    return `salary.status.${status}` as MessageKey;
-  }
-
-  picked(list: FileList | null): void {
-    this.files = list ? Array.from({length: list.length}, (_, i) => list.item(i) ?? list[i]).filter(f => !!f) : [];
-    this.result.set(null);
-    this.status.set('');
-    this.importError.set('');
-  }
-
-  check(): void {
-    this.send(true);
-  }
-
-  write(): void {
-    this.send(false);
-  }
-
-  private send(dryRun: boolean): void {
-    if (!this.files.length || this.busy()) {
-      return;
-    }
-    if (this.files.length > SALARY_MAX_FILES || this.files.reduce((n, f) => n + f.size, 0) > SALARY_MAX_BYTES) {
-      this.importError.set(this.i18n.t('salary.import.tooBig', {count: SALARY_MAX_FILES}));
-      return;
-    }
-    this.busy.set(true);
-    this.importError.set('');
-    this.status.set('');
-    this.service.importFiles(this.files, dryRun).subscribe({
-      next: r => {
-        this.busy.set(false);
-        this.result.set(r);
-        if (!dryRun) {
-          // written: the list of the check is gone, the files too, only what was added stays
-          this.result.set(null);
-          this.files = [];
-          const input = this.fileInput()?.nativeElement;
-          if (input) {
-            input.value = '';
-          }
-          this.status.set(this.i18n.t('salary.import.added', {what: this.what(r.payslipsAdded, r.certificatesAdded)}));
-          this.load();
-        }
-      },
-      error: e => {
-        this.busy.set(false);
-        const code = apiErrorCode(e);
-        const key = `apiError.${code}`;
-        this.importError.set(code && this.i18n.has(key) ? this.i18n.t(key as MessageKey) : this.i18n.t('common.failed'));
-      }
-    });
   }
 
   estimate(fund: PensionFund): void {

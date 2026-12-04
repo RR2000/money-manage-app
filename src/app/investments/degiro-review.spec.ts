@@ -1,5 +1,6 @@
 import {TestBed} from '@angular/core/testing';
 import {provideHttpClient} from '@angular/common/http';
+import {provideRouter} from '@angular/router';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {BrokerRow, DegiroReviewComponent} from './degiro-review.component';
 
@@ -14,7 +15,7 @@ describe('Check against Degiro', () => {
 
   beforeEach(() => {
     localStorage.clear();
-    TestBed.configureTestingModule({providers: [provideHttpClient(), provideHttpClientTesting()]});
+    TestBed.configureTestingModule({providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()]});
     http = TestBed.inject(HttpTestingController);
   });
 
@@ -22,23 +23,14 @@ describe('Check against Degiro', () => {
 
   const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
-  it('the units of the portfolio file against the ones here', async () => {
+  it('the Portfolio.csv is checked on the import page: a link with its kind', () => {
     const fixture = TestBed.createComponent(DegiroReviewComponent);
     fixture.detectChanges();
-    const page = fixture.componentInstance;
-    page.reconcile({0: new File(['Product,Symbol/ISIN,Amount\nETF,IE0000000011,4\n'], 'Portfolio.csv'), length: 1,
-      item: () => null} as unknown as FileList);
-    await new Promise(r => setTimeout(r));
-    const call = http.expectOne('/api/brokers/transactions/reconcile');
-    expect(call.request.body).toContain('IE0000000011');
-    call.flush({mismatches: 1, rows: [
-      {isin: 'IE0000000011', name: 'ETF FINTO MONDO', broker: 4, money: 5, difference: 1},
-      {isin: 'LU0000000022', name: 'ALTRO ETF', broker: 10, money: 10, difference: 0}]});
-    fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
-    expect(text(el.querySelector('[role=alert]'))).toBe('1 securities with units different from Degiro.');
-    expect(text(el.querySelector('li.off'))).toContain('Degiro 4 · here 5 · difference 1');
-    expect(el.querySelectorAll('li.off').length).toBe(1);
+    const link = el.querySelector('a.btn');
+    expect(text(link)).toBe('Import a file');
+    expect(link?.getAttribute('href')).toBe('/import?type=DEGIRO_PORTFOLIO');
+    expect(el.querySelector('input[type=file]')).toBeNull();
   });
 
   it('the copies of an old import are taken out one by one, after a yes; conversions are not sales', () => {

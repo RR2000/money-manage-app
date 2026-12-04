@@ -61,10 +61,7 @@
             } @else {
               <div class="buttons">
                 <button type="button" class="btn" (click)="edit(i)" [disabled]="!a.alphaVantage"><app-icon name="edit"/>{{ 'instruments.change' | t }}</button>
-                <label class="btn file"><app-icon name="import"/>{{ 'instruments.importCsv' | t }}
-                  <input type="file" accept=".csv,text/csv,text/plain" (change)="importCsv(i.isin, $any($event.target))"
-                         [disabled]="busy()">
-                </label>
+                <a class="btn" routerLink="/import" [queryParams]="{type: 'PRICES', isin: i.isin}"><app-icon name="import"/>{{ 'instruments.importCsv' | t }}</a>
               </div>
             }
             @if (message(); as m) {
