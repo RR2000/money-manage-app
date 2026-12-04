@@ -331,7 +331,7 @@ describe('Import', () => {
     expect(row.classList).not.toContain('turn');
     expect(row.querySelector('.into')).toBeNull();
     // what it is for, right under the name
-    expect(text(row.querySelector('.names .small'))).toBe('Nothing to import: this file is only compared.');
+    expect(text(row.querySelector('.only'))).toBe('Nothing to import: this file is only compared.');
     expect(text(row.querySelector('app-import-preview .bad'))).toBe('1 difference with your holdings.');
     const details = row.querySelector<HTMLDetailsElement>('details')!;
     expect(details.open).toBe(false);

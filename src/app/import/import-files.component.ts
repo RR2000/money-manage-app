@@ -108,7 +108,6 @@ const SALVADANAIO_NAME = /salvadanaio/i;
               <div class="head">
                 <div class="names">
                   @for (f of r.files; track $index) {<span class="name">{{ f.name }}</span>}
-                  @if (isCheckOnly(r) && r.state !== 'detecting') {<span class="small">{{ 'import.portfolio.nothing' | t }}</span>}
                 </div>
                 @if (r.state !== 'detecting') {
                   <div class="badges">
@@ -121,6 +120,7 @@ const SALVADANAIO_NAME = /salvadanaio/i;
                   </div>
                 }
               </div>
+              @if (isCheckOnly(r) && r.state !== 'detecting') {<p class="small only">{{ 'import.portfolio.nothing' | t }}</p>}
 
               @if (editable(r)) {
                 @if (r.unsupported) {

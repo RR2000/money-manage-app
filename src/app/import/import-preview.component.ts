@@ -36,7 +36,7 @@ import {SalaryImport} from '../salary/salary.service';
                 @for (r of u.rows; track r.isin) {
                   <li [class.off]="r.difference !== 0">
                     <span>@if (r.difference !== 0) {<app-icon name="warn"/>}{{ r.name || r.isin }} <span class="muted">{{ r.isin }}</span></span>
-                    <span>{{ 'import.portfolio.row' | t: {file: r.broker === null ? '-' : i18n.number(r.broker, 0, 4),
+                    <span>{{ 'import.portfolio.row' | t: {file: i18n.number(r.broker ?? 0, 0, 4),
                       here: i18n.number(r.money, 0, 4)} }}</span>
                   </li>
                 }
