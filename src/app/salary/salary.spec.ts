@@ -3,14 +3,15 @@ import {provideRouter} from '@angular/router';
 import {provideHttpClient} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {SalaryPageComponent} from './salary-page.component';
-import {PensionEstimate, SalaryImport, SalaryMonth, SalaryOverview} from './salary.service';
+import {PensionEstimate, SalaryImport, SalaryMonth, SalaryOverview, SalaryYear} from './salary.service';
+import {samplePayslips} from './sample-payslips.testing';
 
 // made-up data only
 function month(extra: Partial<SalaryMonth>): SalaryMonth {
   return {id: 1, employer: 'Esempio Servizi', year: 2025, month: 12, thirteenth: false, payDay: '2025-12-18',
     gross: 2000, deductions: 453.8, net: 1546.2, taxable: 1816.2, incomeTax: 270, social: 183.8, regionalTax: 0,
     municipalTax: 0, tfrToFund: 140, tfrToTreasury: 0, overtime: 0, bonus: 0, thirteenthPay: 0, benefits: 0,
-    bank: null, netOfPayDay: 1546.2, ...extra};
+    bank: null, netOfPayDay: 1546.2, basePay: 2000, ...extra};
 }
 
 function overview(): SalaryOverview {
@@ -18,7 +19,8 @@ function overview(): SalaryOverview {
   return {
     months: [
       month({id: 1, bank: bankDec, netOfPayDay: 3046.2}),
-      month({id: 2, thirteenth: true, net: 1500, gross: 2000, thirteenthPay: 2000, bank: bankDec, netOfPayDay: 3046.2}),
+      month({id: 2, thirteenth: true, net: 1500, gross: 2000, thirteenthPay: 2000, bank: bankDec, netOfPayDay: 3046.2,
+        basePay: 0}),
       month({id: 3, year: 2026, month: 3, payDay: '2026-03-27', gross: 2130, net: 1696.25, bonus: 100, overtime: 30,
         tfrToFund: 150, netOfPayDay: 1696.25,
         bank: {transactionId: 8, account: 'Conto Esempio', day: '2026-03-27', amount: 1690, difference: -6.25}})
@@ -48,7 +50,17 @@ describe('Salary page', () => {
 
   afterEach(() => http.verify());
 
-  const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  // the word joiner after a sign is not a space
+  const text = (el: Element | null | undefined) => el?.textContent?.replace(/\u2060/g, '').replace(/\s+/g, ' ').trim() ?? '';
+  /** the text as read: the pieces of different elements apart */
+  const spaced = (el: Element | null | undefined) => {
+    const parts: string[] = [];
+    const walk = (n: Node) => n.nodeType === 3 ? parts.push(n.textContent ?? '') : n.childNodes.forEach(walk);
+    if (el) {
+      walk(el);
+    }
+    return parts.join(' ').replace(/\u2060/g, '').replace(/\s+/g, ' ').trim();
+  };
 
   function open() {
     const fixture = TestBed.createComponent(SalaryPageComponent);
@@ -64,7 +76,8 @@ describe('Salary page', () => {
   it('shows the months newest first with their bank credit, and the years against the certificate', () => {
     const fixture = open();
     const el: HTMLElement = fixture.nativeElement;
-    expect(text(el.querySelector('.tiles'))).toContain('1,696.25');
+    expect(text(el.querySelector('.tiles'))).toContain('1,696');
+    expect(text(el.querySelector('.tiles'))).toContain('monthly pay €2,000 and €130 of extras');
     const months = Array.from(el.querySelectorAll('.months summary')).map(text);
     expect(months.length).toBe(3);
     expect(months[0]).toContain('March 2026');
@@ -72,11 +85,94 @@ describe('Salary page', () => {
     expect(months[1]).toContain('thirteenth month');
     expect(months[1]).toContain('credited together with the other payslip');
     const years = Array.from(el.querySelectorAll('.years > li')).map(text);
-    expect(years[0]).toContain('No yearly certificate');
+    expect(years[0]).toContain('The CU of 2026 comes by March 2027.');
     expect(years[1]).toContain('Employment income');
     expect(el.querySelectorAll('.years .checks li.bad').length).toBe(1);
     expect(text(el.querySelector('.years .checks li.bad'))).toContain('Income tax withheld');
     expect(el.querySelector('app-chart')).not.toBeNull();
+  });
+
+  it('answers at a glance: the last month, the last twelve months against the twelve before, raises, years', () => {
+    const months = samplePayslips();
+    months.forEach(m => m.bank = {transactionId: m.id, account: 'Conto Esempio', day: m.payDay!, amount: m.net, difference: 0});
+    const year = (y: number, certificateId: number | null): SalaryYear => ({year: y, payslips: 0, gross: 0, net: 0,
+      taxable: 0, incomeTax: 0, social: 0, regionalTax: 0, municipalTax: 0, tfrToFund: 0, tfrToTreasury: 0, overtime: 0,
+      bonus: 0, thirteenthPay: 0, certificateId,
+      checks: certificateId ? [{name: 'income', payslips: 100, certificate: 100, difference: 0}] : []});
+    const fixture = TestBed.createComponent(SalaryPageComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/salary').flush({months, tfrToFund: 5000,
+      years: [year(2023, 1), year(2024, 2), year(2025, null), year(2026, null)]});
+    http.expectOne('/api/pension-funds').flush([]);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const tiles = Array.from(el.querySelectorAll('.tile')).map(text);
+    expect(tiles[0]).toContain('Net pay, November 2026');
+    expect(tiles[0]).toContain('€2,000');
+    expect(tiles[0]).toContain('Gross €2,500');
+    expect(tiles[0]).toContain('In the bank on');
+    // (6 x 2,400 + 6 x 2,500) x 80% and the thirteenth of 2025 (1,680), over twelve months
+    expect(tiles[1]).toContain('Average net, last 12 months');
+    expect(text(el.querySelectorAll('.tile strong')[1])).toBe('€2,100');
+    expect(tiles[1]).toContain('Dec 2025 – Nov 2026: €1,960 a month, plus the thirteenth month spread over the 12 months (€140 a month)');
+    // the twelve months before: 22,520 / 12 = 1,876.67
+    expect(tiles[2]).toContain('▲ +€223 a month');
+    expect(tiles[2]).toContain('+11.9% on €1,877 a month (Dec 2024 – Nov 2025)');
+    // the certificate of 2025 is not there: one thing to look at (2026's comes next year)
+    expect(tiles[3]).toContain('1 to look at');
+    expect(tiles[3]).toContain('Bank: 42 of 42 payslips credited to the cent');
+    expect(tiles[3]).toContain('CU: 2 of 2 match the payslips');
+    expect(tiles[3]).toContain('CU missing: 2025');
+
+    const raises = text(el.querySelector('section[aria-labelledby=salary-raises]'));
+    expect(raises).toContain('Since October 2023: pay +€500 a month (+25.0%), net +€400 (+25.0%).');
+    // the raises add up to the net in all: no drift between them
+    expect(raises).not.toContain('Between the raises');
+    const changes = Array.from(el.querySelectorAll('.raises > li .when')).map(text);
+    expect(changes).toEqual(['June 2026', 'July 2025', 'October 2023']);
+    expect(raises).toContain('Monthly pay €2,400 → €2,500 ▲ +€100 · +4.2%');
+    expect(raises).toContain('Net of a month with no extras €1,920 → €2,000 ▲ +€80');
+    expect(raises).toContain('Months of passage, paid partly at the new pay: May 2025, June 2025.');
+    expect(raises).toContain('Starting point: monthly pay €2,000');
+
+    const years = Array.from(el.querySelectorAll('.years > li > details')) as HTMLDetailsElement[];
+    expect(years.map(y => spaced(y.querySelector('summary')))).toEqual([
+      // 21,600 so far, one month at 2,000, the thirteenth grown to 1,750: about 25,400, 2,230 more than 2025
+      '2026 in progress Full-year estimate: about €25,400 net ▲ about +€2,200 vs 2025',
+      '2025 €23,120 net ▲ +€2,320 · +11.2%',
+      '2024 €20,800 net',
+      '2023 partial €7,400 net']);
+    expect(text(years[0])).toContain('January–November: 11 months of 12. Compared with the same months of 2025.');
+    expect(spaced(years[0])).toContain('Net so far €21,600 ▲ +€2,080 · +10.7%');
+    expect(text(years[2])).toContain('Twelve months. Not compared: 2023 is not complete.');
+    expect(text(years[3])).toContain('September–December: 4 months of 12, so it is not compared.');
+    expect(text(years[0])).toContain('The CU of 2026 comes by March 2027.');
+    expect(text(years[1])).toContain('The CU of 2025 is missing: import it to check the year.');
+    // an estimate is not a fact: grey, said "about"
+    expect(years[0].querySelector('summary .d')?.className).toContain('flat');
+    // income tax and contributions are not good or bad: grey, with the arrow and the sign
+    expect(years[1].querySelectorAll('.d.flat').length).toBe(3);
+    // on a phone only the newest two years are open
+    expect(years.map(y => y.open)).toEqual([true, true, false, false]);
+
+    const chart = fixture.componentInstance.chart();
+    expect(chart.series.map(s => s.name)).toEqual(['Net pay', 'Gross pay', 'Thirteenth month (net, paid apart)']);
+    expect(chart.series[2].values.filter(v => v !== null)).toEqual([1400, 1400, 1680]);
+    expect(chart.series[0].values[chart.labels.indexOf('2024-12')]).toBe(1600);
+    expect(text(el.querySelector('section[aria-labelledby=salary-pension]')))
+      .toContain('TFR paid into the fund by the payslips: €5,000');
+
+    // the newest twelve payslips (and the December cut there with its thirteenth), all 42 on request
+    const shown = Array.from(el.querySelectorAll('.months summary')).map(text);
+    expect(shown.length).toBe(13);
+    expect(shown[0]).toContain('November 2026');
+    expect(shown.slice(-2).every(s => s.includes('December 2025'))).toBe(true);
+    const all = el.querySelector('.months ~ button') as HTMLButtonElement;
+    expect(text(all)).toBe('Show all 42 payslips');
+    all.click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.months summary').length).toBe(42);
+    expect(el.querySelector('.months ~ button')).toBeNull();
   });
 
   it('checks the files first, then adds only what is new', () => {

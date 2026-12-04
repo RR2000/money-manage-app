@@ -46,8 +46,8 @@ describe('I18nService', () => {
     expect(i18n.money(2, 'XX1')).toBe('2.00\u00a0XX1');
     expect(i18n.date('2026-03-04')).toBe('4 Mar 2026');
     i18n.setLang('it');
-    expect(i18n.number(-1234.5)).toBe('-1234,50');
-    expect(i18n.money(1234.5, 'EUR')).toBe('1234,50\u00a0€');
+    expect(i18n.number(-1234.5)).toBe('-1.234,50');
+    expect(i18n.money(1234.5, 'EUR')).toBe('1.234,50\u00a0€');
     expect(i18n.date('2026-03-04')).toBe('4 mar 2026');
     expect(i18n.country('DE')).toBe('Germania');
     expect(i18n.date(null)).toBe('');

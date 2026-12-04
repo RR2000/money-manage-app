@@ -67,6 +67,8 @@ export interface SalaryMonth {
   bank: SalaryBankMatch | null;
   /** the net pay of every payslip paid that day (a December and its thirteenth) */
   netOfPayDay: number | null;
+  /** the monthly pay of the contract that month (no overtime, one-offs, holidays paid out or arrears); 0: none */
+  basePay: number;
 }
 
 /** a figure of the certificate against the same one from the payslips; difference: payslips less certificate */

@@ -100,7 +100,7 @@ describe('BanksComponent', () => {
     const {el} = open([link({validUntil: new Date(NOW + 5 * DAY + 3600_000).toISOString()})]);
     expect(el.querySelector('h1')?.textContent).toBe('Banche');
     expect(el.textContent).toContain('Scade tra 5 giorni');
-    expect(el.textContent).toContain('Saldo 1234,50');
+    expect(el.textContent).toContain('Saldo 1.234,50');
     expect(buttons(el, 'Sincronizza ora').length).toBe(1);
   });
 
