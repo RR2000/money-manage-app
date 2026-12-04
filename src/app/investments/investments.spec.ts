@@ -105,17 +105,76 @@ describe('Investments', () => {
     expect(items[1].querySelector('.chip.warn')?.textContent).toContain('in USD');
   });
 
-  it('the chart: value and money put in dashed, or one line per security', () => {
+  it('the chart: the securities stacked, the value on top, the money put in dashed and grown with prices dotted', () => {
+    const data = portfolio({history: [
+      {date: '2025-10-24', value: 1000, invested: 1002, byIsin: {XX0000000001: 1000}, investedWithInflation: 1002},
+      {date: '2025-10-31', value: 1010, invested: 1002, byIsin: {XX0000000001: 1010}, investedWithInflation: 1003.5},
+      {date: '2026-11-28', value: 2100, invested: 1556, byIsin: {XX0000000001: 2100}, investedWithInflation: 1590.2}
+    ]});
+    const fixture = open(data);
+    const page = fixture.componentInstance;
+    const chart = page.chart();
+    expect(chart.layers.map(l => [l.name, l.color])).toEqual([['ETF Mondo (esempio)', '--layer-3']]);
+    expect(chart.layers[0].values).toEqual([1000, 1010, 2100]);
+    expect(chart.series.map(s => [s.name, s.ink, s.dash])).toEqual([['Value', 'text', 0],
+      ['Put in (purchases minus sales)', 'muted', 1], ['Put in, grown with prices', 'muted', 2]]);
+    expect(chart.series[1].values).toEqual([1002, 1002, 1556]);
+    expect(chart.series[2].values).toEqual([1002, 1003.5, 1590.2]);
+    expect(chart.aria).toContain('Securities from the top: ETF Mondo (esempio)');
+    const el: HTMLElement = fixture.nativeElement;
+    // the readout is the legend: the day, the lines, then each security with its share
+    const readout = el.querySelector('app-chart .readout')?.textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(readout).toContain('Value');
+    expect(readout).toContain('Put in, grown with prices');
+    expect(readout).toContain('ETF Mondo (esempio)');
+    expect(el.querySelector('app-chart .readout i.dot')).not.toBeNull();
+    // no more "Total / By security": the stack says both
+    expect(buttons(el, 'By security').length).toBe(0);
+  });
+
+  it('the chart without the grown line from an older server, and a period from its first point', () => {
     const fixture = open();
     const page = fixture.componentInstance;
     expect(page.chart().series.map(s => s.name)).toEqual(['Value', 'Put in (purchases minus sales)']);
-    expect(page.chart().series[1].dash).toBe(1);
-    expect(page.chart().series[1].values).toEqual([1002, 1002, 1556]);
+    // a history of a year and a month: no 5 or 10 years to choose
     const el: HTMLElement = fixture.nativeElement;
-    buttons(el, 'By security')[0].click();
+    expect(buttons(el, '5Y').length).toBe(0);
+    expect(buttons(el, '10Y').length).toBe(0);
+  });
+
+  it('a period starts at its first point; the colours stay those of the whole history', () => {
+    const ago = (months: number) => {
+      const d = new Date();
+      d.setMonth(d.getMonth() - months);
+      return d.toISOString().substring(0, 10);
+    };
+    const fixture = open(portfolio({history: [
+      {date: ago(24), value: 1000, invested: 1000, byIsin: {XX0000000001: 1000}},
+      {date: ago(2), value: 1500, invested: 1400, byIsin: {XX0000000001: 1500}},
+      {date: ago(0), value: 2100, invested: 1556, byIsin: {XX0000000001: 2100}}
+    ]}));
+    const page = fixture.componentInstance;
+    const el: HTMLElement = fixture.nativeElement;
+    buttons(el, '6M')[0].click();
     fixture.detectChanges();
-    expect(page.chart().series.map(s => s.name)).toEqual(['ETF Mondo (esempio)']);
-    expect(page.chart().series[0].values).toEqual([1000, 1010, 2100]);
+    expect(page.chart().labels).toEqual([ago(2), ago(0)]);
+    expect(page.chart().layers[0].values).toEqual([1500, 2100]);
+    expect(page.chart().layers[0].color).toBe('--layer-3');
+    expect(page.chart().series[0].values).toEqual([1500, 2100]);
+  });
+
+  it('5 and 10 years when the history goes back further', () => {
+    const old = new Date();
+    old.setFullYear(old.getFullYear() - 7);
+    const day = old.toISOString().substring(0, 10);
+    const fixture = open(portfolio({history: [{date: day, value: 500, invested: 500, byIsin: {XX0000000001: 500}},
+      ...portfolio().history]}));
+    const el: HTMLElement = fixture.nativeElement;
+    expect(buttons(el, '5Y').length).toBe(1);
+    expect(buttons(el, '10Y').length).toBe(0);
+    buttons(el, '5Y')[0].click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.chart().labels).not.toContain(day);
   });
 
   it('a failure says so with Retry; nothing yet leads to the import', () => {

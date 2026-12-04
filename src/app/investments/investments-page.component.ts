@@ -7,22 +7,27 @@ import {MessageKey} from '../i18n/messages.en';
 import {PageHeaderComponent} from '../ui/page-header.component';
 import {LoadState, LoadStateComponent} from '../ui/load-state.component';
 import {FigureComponent} from '../ui/figure.component';
-import {ChartComponent, ChartSeries} from '../ui/chart.component';
+import {ChartComponent, ChartLayer, ChartSeries} from '../ui/chart.component';
 import {IconComponent} from '../ui/icon.component';
+import {pageChartHeight} from '../ui/chart-height';
 import {InstrumentsComponent} from '../instruments/instruments.component';
 import {AllocationComponent} from './allocation.component';
 import {DegiroReviewComponent} from './degiro-review.component';
 import {InvestmentsService, Portfolio, Position} from './investments.service';
+import {investmentLayers} from './investment-layers';
 
 const REFRESH_MS = 5 * 60 * 1000;
 
-type Range = '1Y' | '3Y' | 'ALL';
-const RANGES: { range: Range; label: MessageKey; months: number | null }[] = [
+type Range = '6M' | '1Y' | '3Y' | '5Y' | '10Y' | 'ALL';
+/** `long`: shown only when the history is longer than it (else it would be the same as all of it) */
+const RANGES: { range: Range; label: MessageKey; months: number | null; long?: boolean }[] = [
+  {range: '6M', label: 'range.6M', months: 6},
   {range: '1Y', label: 'range.1Y', months: 12},
   {range: '3Y', label: 'range.3Y', months: 36},
+  {range: '5Y', label: 'range.5Y', months: 60, long: true},
+  {range: '10Y', label: 'range.10Y', months: 120, long: true},
   {range: 'ALL', label: 'range.ALL', months: null}
 ];
-type View = 'total' | 'each';
 
 /** a box of the summary: value, sign said by text and icon, a note */
 interface Tile {
@@ -47,16 +52,20 @@ interface Tile {
 export class InvestmentsPageComponent implements OnInit, OnDestroy {
   readonly i18n = inject(I18nService);
   private service = inject(InvestmentsService);
-  readonly ranges = RANGES;
 
   readonly data = signal<Portfolio | null>(null);
   readonly state = signal<LoadState>('loading');
   readonly range = signal<Range>('ALL');
-  readonly view = signal<View>('total');
   private call?: Subscription;
   private refresh?: Subscription;
 
   readonly held = computed(() => this.data()?.positions ?? []);
+
+  /** the periods to choose from: 5 and 10 years only when the history goes further back than that */
+  readonly ranges = computed(() => {
+    const first = this.data()?.history[0]?.date;
+    return RANGES.filter(r => !r.long || (!!first && first < monthsAgo(r.months!)));
+  });
 
   /** "Prices of 26 Nov 2026" from the oldest last price of the positions in the total */
   readonly pricesAt = computed(() => {
@@ -131,35 +140,44 @@ export class InvestmentsPageComponent implements OnInit, OnDestroy {
     return parts.join(' ');
   });
 
+  /**
+   * The chart, like the one of the net worth: the securities stacked (the top of the stack is the value), the value as
+   * the line that matters, the money put in under it (the gap is the gain), and the money put in grown with the prices
+   * (above it, the investments beat inflation) when the server gives it and it differs somewhere.
+   */
+  /** the chart, tall enough to read on a phone too */
+  readonly chartHeight = pageChartHeight();
   readonly chart = computed(() => {
     const d = this.data();
     const all = d?.history ?? [];
     const months = RANGES.find(r => r.range === this.range())?.months ?? null;
-    let points = all;
+    let from = 0;
     if (months !== null && all.length) {
-      const from = new Date();
-      from.setMonth(from.getMonth() - months);
-      const iso = from.toISOString().substring(0, 10);
-      points = all.filter(p => p.date >= iso);
+      const iso = monthsAgo(months);
+      from = Math.max(0, all.findIndex(p => p.date >= iso));
+      if (all.every(p => p.date < iso)) {
+        from = all.length;
+      }
     }
-    const labels = points.map(p => p.date);
-    let series: ChartSeries[];
-    if (this.view() === 'each' && d) {
-      series = d.positions.filter(p => p.inTotal).map((p, i) => ({
-        name: p.name || p.isin, values: points.map(pt => pt.byIsin[p.isin] ?? null), color: i % 5, dash: i % 3
-      }));
-    } else {
-      series = [
-        {name: this.i18n.t('inv.chart.value'), values: points.map(p => p.value), area: true, width: 2.5, color: 0, dash: 0},
-        {name: this.i18n.t('inv.chart.invested'), values: points.map(p => p.invested), color: 1, dash: 1, width: 2}
-      ];
+    const points = all.slice(from);
+    // the layers on the whole history (colours that do not change with the period), then the period on screen
+    const layers: ChartLayer[] = investmentLayers(all, d?.positions ?? []).map(l => ({
+      name: l.name ?? this.i18n.t('inv.chart.others'), color: l.color, values: l.values.slice(from)}));
+    const series: ChartSeries[] = [
+      {name: this.i18n.t('inv.chart.value'), values: points.map(p => p.value), ink: 'text', width: 2, dash: 0},
+      {name: this.i18n.t('inv.chart.invested'), values: points.map(p => p.invested), ink: 'muted', width: 2, dash: 1}
+    ];
+    if (points.some(p => p.investedWithInflation !== undefined && Math.abs(p.investedWithInflation - p.invested) >= 1)) {
+      series.push({name: this.i18n.t('inv.chart.inflation'), ink: 'muted', width: 2, dash: 2,
+        values: points.map(p => p.investedWithInflation ?? p.invested)});
     }
     const first = points[0];
     const last = points.at(-1);
     const aria = d && first && last ? this.i18n.t('inv.chart.aria', {from: this.i18n.date(first.date),
       to: this.i18n.date(last.date), start: this.i18n.money(first.value, d.currency, 0),
-      end: this.i18n.money(last.value, d.currency, 0), invested: this.i18n.money(last.invested, d.currency, 0)}) : '';
-    return {labels, series, aria, enough: points.length > 1};
+      end: this.i18n.money(last.value, d.currency, 0), invested: this.i18n.money(last.invested, d.currency, 0),
+      parts: [...layers].reverse().map(l => l.name).join(', ')}) : '';
+    return {labels: points.map(p => p.date), series, layers, aria, enough: points.length > 1};
   });
 
   ngOnInit(): void {
@@ -229,6 +247,13 @@ export class InvestmentsPageComponent implements OnInit, OnDestroy {
     return p.excluded === 'CURRENCY' ? this.i18n.t('inv.pos.currency', {currency: p.currency})
       : p.excluded === 'NO_PRICE' ? this.i18n.t('inv.pos.noPrice') : '';
   }
+}
+
+/** the day `months` months before today, 'YYYY-MM-DD' */
+function monthsAgo(months: number, now = new Date()): string {
+  const d = new Date(now);
+  d.setMonth(d.getMonth() - months);
+  return d.toISOString().substring(0, 10);
 }
 
 /** a share with its sign always written: +12.3%, −4% */

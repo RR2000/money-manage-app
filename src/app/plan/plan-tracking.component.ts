@@ -15,7 +15,7 @@ import {Tracking} from './plan.service';
     <p class="status" [class]="'status ' + kind()" role="status">
       <app-icon [name]="icon()"/><span>{{ text() }}</span>
     </p>
-    @if (chart(); as c) {
+    @if (showChart() && chart(); as c) {
       <app-chart [labels]="c.labels" [series]="c.series" [height]="height()" [currency]="currency()"
                  [ariaLabel]="c.aria" [table]="table()"/>
     }`,
@@ -36,6 +36,8 @@ export class PlanTrackingComponent {
   readonly currency = input('EUR');
   readonly height = input(200);
   readonly table = input(true);
+  /** false: only the sentence (the home), the chart is on the plan's page */
+  readonly showChart = input(true);
   private i18n = inject(I18nService);
 
   readonly kind = computed(() => {

@@ -68,19 +68,26 @@ const TABLE_ROWS = 24;
   selector: 'app-chart',
   imports: [TPipe],
   template: `
-    <div class="frame" [class.with-readout]="!!readout()">
+    <div class="frame">
     <div class="box" [style.height.px]="height()">
       <canvas #canvas role="img" [attr.aria-label]="ariaLabel()"></canvas>
     </div>
     @if (readout(); as r) {
-      <!-- the legend of a stacked area, with the values of the day under the pointer (the newest one otherwise) -->
+      <!-- the legend of a stacked area, under the chart: the day under the pointer (the newest one otherwise) with its
+           lines on one row, then every part in a grid that wraps -->
       <div class="readout" aria-hidden="true">
-        <div class="r-date"><b>{{ r.date }}</b></div>
-        <ul class="r-rows">
-          @for (l of r.lines; track l.name) {
-            <li class="line" [class.main]="$first"><i [class]="l.kind" [style.border-color]="l.color"></i>
-              <span class="n">{{ l.name }}</span><span class="v">{{ l.value }}</span><span class="s"></span></li>
+        <div class="r-head">
+          @if (r.values) {
+            <b class="r-date">{{ r.date }}</b>
           }
+          <ul class="r-lines">
+            @for (l of r.lines; track l.name) {
+              <li class="line" [class.main]="$first && r.values"><i [class]="l.kind" [style.border-color]="l.color"></i>
+                <span class="n">{{ l.name }}</span>@if (r.values) {<span class="v">{{ l.value }}</span>}</li>
+            }
+          </ul>
+        </div>
+        <ul class="r-parts">
           @if (r.note) {
             <li class="note"><span class="n">{{ r.note }}</span></li>
           }
@@ -122,33 +129,36 @@ const TABLE_ROWS = 24;
     }`,
   styles: [`
     :host { display: grid; gap: 8px; min-width: 0; container-type: inline-size; }
-    .frame { display: grid; gap: 10px; min-width: 0; }
+    .frame { display: grid; gap: 12px; min-width: 0; }
     .box { position: relative; width: 100%; min-width: 0; }
-    /* wide: the readout beside the chart; narrow: under it */
-    @container (min-width: 640px) {
-      .frame.with-readout { grid-template-columns: minmax(0, 1fr) minmax(230px, 280px); align-items: start; }
-    }
-    .readout { display: grid; gap: 4px; font-size: .82rem; min-width: 0; max-width: 520px; }
+    .readout { display: grid; gap: 8px; font-size: .84rem; min-width: 0; }
+    .r-head { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline; }
     .r-date { color: var(--fg); }
-    .r-rows { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto;
-      gap: 3px 8px; align-items: center; }
-    .r-rows li { display: contents; }
-    .r-rows .n { min-width: 0; overflow-wrap: anywhere; color: var(--fg); }
-    .r-rows .v { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--fg); }
-    .r-rows .s { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted);
-      min-width: 3.2em; }
-    .r-rows li.main .n, .r-rows li.main .v { font-weight: 700; }
-    .r-rows li.note .n { grid-column: 1 / -1; color: var(--muted); font-size: .76rem; padding-top: 4px;
-      border-top: 1px solid var(--line); }
-    .r-rows li.sub .n { color: var(--muted); padding-left: 10px; }
-    .r-rows li.sub .v, .r-rows li.zero .v { color: var(--muted); }
-    .r-rows li.sum .n, .r-rows li.sum .v { font-weight: 600; }
-    .r-rows li.sum .n { grid-column: 2; }
-    .r-rows i { justify-self: center; }
-    .r-rows i.line, .r-rows i.dash { width: 14px; height: 0; border-top: 2px solid; }
-    .r-rows i.dash { border-top-style: dashed; }
-    .r-rows i.layer { width: 12px; height: 12px; border-radius: 3px; }
-    .r-rows li.sub i, .r-rows li.sum i { visibility: hidden; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    .r-lines { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+    .r-lines li { display: inline-flex; gap: 6px; align-items: center; min-width: 0; }
+    .r-lines li.main .n, .r-lines li.main .v { font-weight: 700; }
+    /* the parts: a grid of short rows, as many columns as fit */
+    .r-parts { display: flex; flex-wrap: wrap; gap: 6px 36px; padding-top: 8px; border-top: 1px solid var(--line); }
+    .r-parts li { display: inline-grid; grid-template-columns: 12px auto auto auto; gap: 0 6px; align-items: center;
+      min-width: 0; }
+    .r-parts li.note { flex-basis: 100%; display: block; color: var(--muted); font-size: .78rem; }
+    @container (max-width: 559px) {
+      .r-parts { display: grid; gap: 4px; }
+      .r-parts li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto auto; }
+    }
+    .n { min-width: 0; overflow-wrap: anywhere; color: var(--fg); }
+    .v { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--fg); }
+    .s { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted); min-width: 2.6em; }
+    .r-parts li.sub .n { color: var(--muted); padding-left: 10px; }
+    .r-parts li.sub .v, .r-parts li.zero .v { color: var(--muted); }
+    .r-parts li.sum .n, .r-parts li.sum .v { font-weight: 600; }
+    .r-parts li.sub i, .r-parts li.sum i { visibility: hidden; }
+    .readout i { justify-self: center; display: inline-block; }
+    .readout i.line, .readout i.dash, .readout i.dot { width: 14px; height: 0; border-top: 2px solid; }
+    .readout i.dash { border-top-style: dashed; }
+    .readout i.dot { border-top-style: dotted; }
+    .readout i.layer { width: 12px; height: 12px; border-radius: 3px; }
     .legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .8rem;
       color: var(--muted); }
     .legend li { display: inline-flex; align-items: center; gap: 6px; }
@@ -189,6 +199,8 @@ export class ChartComponent implements AfterViewInit, OnDestroy {
   /** with layers: what the shares in the readout are of, and the name of the row with the top of the stack */
   readonly shareNote = input('');
   readonly stackTotal = input('');
+  /** with layers: the lines say their values also with no day under the pointer (false: the figure above says them) */
+  readonly restValues = input(true);
   /** with layers: the point under the pointer (null: none, the readout shows the newest one) */
   private readonly active = signal<number | null>(null);
 
@@ -231,8 +243,10 @@ export class ChartComponent implements AfterViewInit, OnDestroy {
       rows.push({name: l.name, value: value(v), share: '', color: token(l.color), kind: 'layer below' + zero(v)});
     }
     const lines = this.series().filter(s => !s.hidden).map(s => ({name: s.name, value: this.formatValue(s.values[k]),
-      kind: (s.dash ?? 0) === 0 ? 'line' : 'dash', color: s.ink === 'muted' ? colors.muted : colors.text}));
-    return {date: this.formatLabel(labels[k], true), lines, note: this.shareNote(), layers: rows};
+      kind: (s.dash ?? 0) === 0 ? 'line' : s.dash === 2 ? 'dot' : 'dash',
+      color: s.ink === 'muted' ? colors.muted : colors.text}));
+    return {date: this.formatLabel(labels[k], true), lines, note: this.shareNote(), layers: rows,
+      values: this.restValues() || this.active() !== null};
   });
 
   private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
@@ -315,7 +329,8 @@ export class ChartComponent implements AfterViewInit, OnDestroy {
     }
     switch (this.format()) {
       case 'money':
-        return this.i18n.money(value, this.currency(), Math.abs(value) >= 1000 ? 0 : 2);
+        // a real minus, as everywhere else in the app
+        return this.i18n.money(value, this.currency(), Math.abs(value) >= 1000 ? 0 : 2).replace('-', '−');
       case 'percent':
         return this.i18n.percent(value);
       default:
@@ -399,14 +414,18 @@ export class ChartComponent implements AfterViewInit, OnDestroy {
         pointHoverBackgroundColor: s.ink ? color : undefined,
         spanGaps: true,
         tension: 0,
-        isHidden: s.hidden
+        isHidden: s.hidden,
+        // over a stack: a band of the surface under the line, so a dashed or dotted one stays readable on the colours
+        halo: layers.length > 0 && line && !s.marks && !s.stepped
       });
     });
     const longLabels = labels.map(l => this.formatLabel(l, true));
     // with layers the axis has round steps from the debts to the top, the same step on both sides of zero, about eight
     // of them over the whole height: the debts take no more room than they need
     const step = layers.length ? niceStep(Math.max(top - bottom, 1) / 8) : 0;
-    const bounds = layers.length ? {min: bottom < 0 ? -Math.ceil(-bottom / step) * step : 0,
+    // below zero only as far as the debts go, to a fifth of a step: a few thousand of debts under a stack of hundreds of
+    // thousands do not take a whole step (the bound has no label, the round steps keep theirs)
+    const bounds = layers.length ? {min: bottom < 0 ? -Math.ceil(-bottom / (step / 5)) * (step / 5) : 0,
       max: Math.ceil(top / step) * step} : {};
     // with layers: a hairline at the day under the pointer, whose values the readout shows
     const crosshair = {
@@ -430,10 +449,31 @@ export class ChartComponent implements AfterViewInit, OnDestroy {
         ctx.restore();
       }
     };
+    const halo = {
+      id: 'halo',
+      beforeDatasetDraw: (chart: Chart, args: {index: number; meta: {hidden?: boolean | null; data: {x: number; y: number; skip?: boolean}[]}}) => {
+        const ds = chart.data.datasets[args.index] as {halo?: boolean; isHidden?: boolean};
+        if (!ds.halo || ds.isHidden || args.meta.hidden) {
+          return;
+        }
+        const points = args.meta.data.filter(p => !p.skip && Number.isFinite(p.y));
+        const ctx = chart.ctx;
+        ctx.save();
+        ctx.strokeStyle = colors.surface;
+        ctx.globalAlpha = .85;
+        ctx.lineWidth = 6;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        points.forEach((p, j) => j ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+        ctx.stroke();
+        ctx.restore();
+      }
+    };
     this.chart = new Chart(canvas, {
       type: this.type(),
       data: {labels, datasets},
-      plugins: [crosshair],
+      plugins: [crosshair, halo],
       options: {
         responsive: true,
         maintainAspectRatio: false,
@@ -444,7 +484,10 @@ export class ChartComponent implements AfterViewInit, OnDestroy {
         scales: {
           x: {
             ticks: {color: colors.muted, maxRotation: 0, autoSkip: true, autoSkipPadding: 16,
-              callback: (_v, index) => this.monthTicks() ? this.formatLabel((labels[index] ?? '').substring(0, 7))
+              // by month: a month said once, also when the period starts in the middle of it
+              callback: (_v, index) => this.monthTicks()
+                ? (index > 0 && (labels[index - 1] ?? '').substring(0, 7) === (labels[index] ?? '').substring(0, 7)
+                  ? null : this.formatLabel((labels[index] ?? '').substring(0, 7)))
                 : this.formatLabel(labels[index] ?? '')},
             grid: {display: false},
             border: {color: colors.grid}
@@ -452,6 +495,10 @@ export class ChartComponent implements AfterViewInit, OnDestroy {
           y: {
             beginAtZero: this.zero() || layers.length > 0,
             ...bounds,
+            // with layers the labels on the round steps only, not on the bound under the debts
+            ...(step ? {afterBuildTicks: (scale: {ticks: {value: number}[]}) => {
+              scale.ticks = roundTicks(bounds.min ?? 0, bounds.max ?? 0, step).map(value => ({value}));
+            }} : {}),
             ticks: {color: colors.muted, maxTicksLimit: layers.length ? 10 : 6, ...(step ? {stepSize: step} : {}),
               callback: v => this.formatTick(Number(v))},
             grid: {color: colors.grid},
@@ -485,6 +532,15 @@ export class ChartComponent implements AfterViewInit, OnDestroy {
 }
 
 /** a round step at least `raw`: 1, 2, 2.5 or 5 times a power of ten */
+/** The multiples of a step between two bounds, both included: the labels of the axis of a stack. */
+export function roundTicks(min: number, max: number, step: number): number[] {
+  const ticks: number[] = [];
+  for (let v = Math.ceil(min / step) * step; v <= max + step / 1e6; v += step) {
+    ticks.push(Math.abs(v) < step / 1e6 ? 0 : v);
+  }
+  return ticks;
+}
+
 export function niceStep(raw: number): number {
   const power = Math.pow(10, Math.floor(Math.log10(raw)));
   return ([1, 2, 2.5, 5, 10].find(m => m * power >= raw) ?? 10) * power;

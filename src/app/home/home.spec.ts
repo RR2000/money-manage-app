@@ -2,8 +2,9 @@ import {TestBed} from '@angular/core/testing';
 import {provideHttpClient} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {provideRouter} from '@angular/router';
+import {cardChartHeight} from '../ui/chart-height';
 import {expandedChartHeight, HomeComponent, netWorthLayers, propertyOf, realFactor} from './home.component';
-import {niceStep} from '../ui/chart.component';
+import {niceStep, roundTicks} from '../ui/chart.component';
 import {daysSince, LatestMovement, NetWorth, NetWorthPoint} from './home.service';
 import {BankingService, BankLink} from '../banks/banking.service';
 import {Instrument} from '../instruments/instruments.component';
@@ -86,7 +87,8 @@ describe('Home', () => {
     expect(el.querySelector('h1')?.textContent).toBe('Overview');
     // net worth, to do, plan, fixed costs, latest movements
     expect(el.querySelectorAll('app-load-state [role=status]').length).toBe(5);
-    expect(el.querySelectorAll('.tile .skel').length).toBeGreaterThan(0);
+    // the parts come with the net worth, behind a tap
+    expect(el.querySelector('.tiles')).toBeNull();
 
     const call = netWorthCall();
     // one year by default
@@ -103,7 +105,11 @@ describe('Home', () => {
     expect(el.querySelector('app-figure .delta app-icon')).toBeTruthy();
     expect(el.querySelector('app-chart canvas')?.getAttribute('aria-label')).toContain('Net worth from');
 
-    const tiles = Array.from(el.querySelectorAll('.tiles .tile'));
+    // the parts, the taxes and the notes in the details of the card, closed
+    const more = el.querySelector<HTMLDetailsElement>('section.hero details.more')!;
+    expect(more.open).toBe(false);
+    expect(text(more.querySelector('summary'))).toBe('Breakdown, taxes and notes');
+    const tiles = Array.from(more.querySelectorAll('.tiles .tile'));
     expect(tiles.map(t => text(t.querySelector('.label')))).toEqual(['Cash', 'Investments', 'Property and assets', 'Debts']);
     expect(text(tiles[0])).toContain('€10,000');
     expect(text(tiles[0])).toContain('2 accounts · 6% of what you own');
@@ -254,7 +260,7 @@ describe('Home', () => {
     expect(dialog.querySelector('app-chart canvas')).toBeTruthy();
 
     // Tab from the last control goes back to the first one, Shift+Tab from the first to the last
-    const focusable = Array.from(dialog.querySelectorAll<HTMLElement>('button, select, summary'));
+    const focusable = Array.from(dialog.querySelectorAll<HTMLElement>('button, select, input, summary'));
     focusable.at(-1)!.focus();
     dialog.dispatchEvent(new KeyboardEvent('keydown', {key: 'Tab', bubbles: true}));
     expect(document.activeElement).toBe(focusable[0]);
@@ -345,13 +351,14 @@ describe('Home', () => {
     const rows = () => Array.from(el.querySelectorAll('app-chart .readout li')).map(li =>
       Array.from(li.querySelectorAll('span')).map(s => text(s)).filter(s => s).join(' | '));
     expect(el.querySelector('app-chart .legend')).toBeNull();
+    // at rest the lines are only their names: the figure above already says today's values
     expect(rows()).toEqual([
-      'Net worth | €183,600', 'In euro of today | €183,600', 'Shares of what you own',
+      'Net worth', 'In euro of today', 'Shares of what you own',
       'Property and assets | €152,000 | 80%', 'Crypto | €1,500 | 1%', 'Investments | €20,000 | 11%',
       'Cash | €10,000 | 5%', 'of which savings | €3,000', 'Money lent | €500.00 | 0%', 'Pension funds | €5,600 | 3%',
-      'Total of what you own | €189,600', 'Debts | -⁠€6,000']);
-    expect(el.querySelectorAll('app-chart .readout i.layer').length).toBe(9);
-    expect(el.querySelector('app-chart .readout li.main')).toBeTruthy();
+      'Debts | −⁠€6,000']);
+    expect(el.querySelectorAll('app-chart .readout i.layer').length).toBe(8);
+    expect(el.querySelector('app-chart .readout .r-date')).toBeNull();
     // the net worth is not the top of the colours when there are debts: said under the chart
     expect(text(el.querySelector('section.card p.note:last-of-type'))).toContain('the solid line is the net worth');
 
@@ -360,7 +367,7 @@ describe('Home', () => {
     expect(head()).toEqual(['Property and assets', 'Crypto', 'Investments', 'Cash', 'Money lent', 'Pension funds', 'Debts',
       'Net worth', 'In euro of today']);
     const row = (i: number) => Array.from(el.querySelectorAll('app-chart tbody tr')[i].querySelectorAll('td')).map(td => text(td));
-    expect(row(0)).toEqual(['€152,000', '€1,500', '€20,000', '€10,000', '€500.00', '€5,600', '-⁠€6,000', '€183,600',
+    expect(row(0)).toEqual(['€152,000', '€1,500', '€20,000', '€10,000', '€500.00', '€5,600', '−⁠€6,000', '€183,600',
       '€183,600']);
     expect(row(2).slice(-2)).toEqual(['€183,600', '€187,272']);
     expect(el.querySelector('app-chart canvas')?.getAttribute('aria-label'))
@@ -395,7 +402,7 @@ describe('Home', () => {
     fixture.detectChanges();
     expect(el.querySelector('.toggle')).toBeNull();
     const names = Array.from(el.querySelectorAll('app-chart .readout li .n')).map(n => text(n));
-    expect(names).toEqual(['Net worth', 'Shares of what you own', 'Investments', 'Cash', 'Total of what you own']);
+    expect(names).toEqual(['Net worth', 'Shares of what you own', 'Investments', 'Cash']);
     // a part of the chart that is nothing on that day stays in the legend, with a dash
     expect(text(el.querySelector('app-chart .readout li.zero'))).toBe('Investments–');
     expect(Array.from(el.querySelectorAll('section.card p.note')).some(p => text(p).includes('solid line'))).toBe(false);
@@ -406,6 +413,17 @@ describe('Home', () => {
     expect(niceStep(21000)).toBe(25000);
     expect(niceStep(1)).toBe(1);
     expect(niceStep(180)).toBe(200);
+    // the labels on the steps only: not on the bound a fifth of a step under zero
+    expect(roundTicks(-10000, 250000, 50000)).toEqual([0, 50000, 100000, 150000, 200000, 250000]);
+    expect(roundTicks(-100000, 100000, 50000)).toEqual([-100000, -50000, 0, 50000, 100000]);
+  });
+  it('the chart of the card: tall enough to read on a phone, never so tall that the figure leaves the screen', () => {
+    expect(cardChartHeight(844, 390)).toBe(354);
+    expect(cardChartHeight(568, 320)).toBe(260);
+    expect(cardChartHeight(1000, 430)).toBe(380);
+    expect(cardChartHeight(900, 1280)).toBe(405);
+    expect(cardChartHeight(600, 1280)).toBe(300);
+    expect(cardChartHeight(1400, 2560)).toBe(460);
   });
   it('the large chart fills the window, less on a low one, half of it on a narrow one', () => {
     expect(expandedChartHeight(900)).toBe(610);
@@ -658,7 +676,7 @@ describe('Home', () => {
     flushCosts();
   }
 
-  it('the plan: where the investments are against it, with the chart, and the way to open it', () => {
+  it('the plan: where the investments are against it in one sentence (the chart is on its page), and the way to open it', () => {
     const fixture = open();
     const el: HTMLElement = fixture.nativeElement;
     http.expectOne('/api/plans').flush({money: null, plans: [{id: 7, name: 'Piano di prova', versions: 2,
@@ -671,8 +689,7 @@ describe('Home', () => {
     expect(text(card.querySelector('h2'))).toBe('Plan “Piano di prova”');
     expect(card.querySelector('a')?.getAttribute('href')).toBe('/plan/7');
     expect(text(card.querySelector('app-plan-tracking .status'))).toBe('On track: €1,820 above the plan (+3.1%) at the end of October 2026');
-    expect(card.querySelector('app-chart canvas')).toBeTruthy();
-    expect(card.querySelector('app-chart details')).toBeNull();
+    expect(card.querySelector('app-chart')).toBeNull();
     flushRest();
   });
 
