@@ -31,7 +31,7 @@ describe('Import', () => {
     expect(text(el.querySelector('h1'))).toBe('Import files');
     expect(Array.from(el.querySelectorAll('h2')).map(text)).toEqual(
       ['1Movements of a bank', 'Merge a Revolut statement', 'Merge an Intesa Sanpaolo statement (PDF)',
-        'Merge a Hype statement (PDF)', '2Transactions of the broker (Degiro)', "3Today's balances"]);
+        'Merge Hype PDFs', '2Transactions of the broker (Degiro)', "3Today's balances"]);
     expect(el.querySelector('app-load-state [role=status]')).toBeTruthy();
     accountsCall().flush([]);
     fixture.detectChanges();

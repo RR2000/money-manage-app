@@ -12,15 +12,27 @@ import {MergeResult} from './revolut-merge.component';
 /** POST /api/imports/hype/statements: one file read and checked */
 export interface HypeFile {
   file: string;
+  /** YEARLY statement or MOVEMENTS list */
+  format: 'YEARLY' | 'MOVEMENTS' | null;
   from: string | null;
   to: string | null;
   opening: number | null;
   closing: number | null;
+  totalIn: number | null;
+  totalOut: number | null;
   movements: number;
   sum: number | null;
   ok: boolean;
-  /** UNREADABLE, NO_MOVEMENTS, DOES_NOT_ADD_UP */
+  /** UNREADABLE, NO_MOVEMENTS, DOES_NOT_ADD_UP, OVERLAPS */
   error: string | null;
+}
+
+/** the balance the account starts with, against what a list's earlier movements make */
+export interface HypeOpening {
+  accountFirst: string;
+  accountOpening: number;
+  fromFiles: number;
+  matches: boolean;
 }
 
 export interface HypeResult {
@@ -28,6 +40,7 @@ export interface HypeResult {
   files: HypeFile[];
   filesOk: number;
   account: MergeResult | null;
+  opening: HypeOpening | null;
 }
 
 const NEW_ACCOUNT = '\u0000new';
@@ -78,16 +91,20 @@ const HYPE_TIMEOUT_MS = 2 * 60 * 1000;
         <div class="result">
           <ul class="files">
             @for (f of r.files; track $index) {
-              <li [class.bad]="!f.ok">
-                <app-icon [name]="f.ok ? 'ok' : 'warn'"/>
+              <li [class.bad]="!f.ok && f.error !== 'OVERLAPS'" [class.skip]="f.error === 'OVERLAPS'">
+                <app-icon [name]="f.ok ? 'ok' : f.error === 'OVERLAPS' ? 'info' : 'warn'"/>
                 <span>
-                  @if (f.from && f.to) {
+                  @if (f.from && f.to && f.format === 'MOVEMENTS') {
+                    {{ 'hype.fileList' | t: {from: i18n.date(f.from), to: i18n.date(f.to), count: f.movements,
+                      in: money(f.totalIn), out: money(f.totalOut)} }}
+                  } @else if (f.from && f.to) {
                     {{ 'hype.file' | t: {from: i18n.date(f.from), to: i18n.date(f.to), count: f.movements,
                       opening: money(f.opening), closing: money(f.closing)} }}
                   } @else {
                     {{ f.file }}
                   }
                   @if (!f.ok) { · {{ errorKey(f.error) | t }}}
+                  @if (f.from && f.to) {<span class="name">{{ f.file }}</span>}
                 </span>
               </li>
             }
@@ -97,6 +114,26 @@ const HYPE_TIMEOUT_MS = 2 * 60 * 1000;
             @if (m.fresh && m.firstFresh) {
               <p class="small">{{ 'merge.freshSpan' | t: {from: i18n.date(m.firstFresh), to: i18n.date(m.lastFresh!),
                 in: i18n.money(m.freshIn, 'EUR'), out: i18n.money(m.freshOut, 'EUR')} }}</p>
+            }
+            @if (m.ambiguousRows.length) {
+              <details>
+                <summary>{{ 'merge.ambiguousList' | t: {count: m.ambiguous} }}</summary>
+                @if (hasList(r)) {<p class="small">{{ 'hype.ambiguous' | t }}</p>}
+                <ul class="rows">
+                  @for (x of m.ambiguousRows; track $index) {
+                    <li><span>{{ i18n.date(x.day) }} · {{ x.description }}</span><span>{{ i18n.money(x.amount, x.currency) }}</span></li>
+                  }
+                </ul>
+              </details>
+            }
+            @if (r.opening; as o) {
+              @if (o.matches) {
+                <p class="good"><app-icon name="ok"/><span>{{ 'hype.opening.ok' | t: {day: i18n.date(o.accountFirst),
+                  balance: i18n.money(o.accountOpening, 'EUR')} }}</span></p>
+              } @else {
+                <p class="alert"><app-icon name="warn"/><span>{{ 'hype.opening.bad' | t: {day: i18n.date(o.accountFirst),
+                  fromFiles: i18n.money(o.fromFiles, 'EUR'), balance: i18n.money(o.accountOpening, 'EUR')} }}</span></p>
+              }
             }
             @if (!r.dryRun && m.balanceDays) {
               @if (m.balanceMismatches) {
@@ -108,7 +145,8 @@ const HYPE_TIMEOUT_MS = 2 * 60 * 1000;
               }
             }
             @if (r.dryRun && m.fresh) {
-              <button type="button" class="btn primary" (click)="write()" [disabled]="busy()">
+              <button type="button" class="btn add" [class.primary]="!r.opening || r.opening.matches" (click)="write()"
+                      [disabled]="busy()">
                 {{ (busy() ? 'common.wait' : 'merge.add') | t: {count: m.fresh} }}</button>
             }
           } @else {
@@ -127,7 +165,13 @@ const HYPE_TIMEOUT_MS = 2 * 60 * 1000;
     .field input[type=file] { max-width: 100%; }
     .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
     .alert { display: flex; gap: 6px; align-items: flex-start; margin: 0; color: var(--bad); font-weight: 600; }
-    .good { display: flex; gap: 6px; align-items: center; margin: 0; color: var(--good); font-weight: 600; }
+    .good { display: flex; gap: 6px; align-items: flex-start; margin: 0; color: var(--good); font-weight: 600; }
+    .add { margin-top: 8px; }
+    .name { display: block; color: var(--muted); font-size: .85rem; }
+    .rows { list-style: none; margin: 6px 0 0; padding: 0; font-size: .85rem; }
+    .rows li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 4px 0;
+      border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+    summary { cursor: pointer; padding: 12px 0; font-size: .9rem; font-weight: 600; }
     .status { display: flex; gap: 6px; align-items: center; margin: 8px 0 0; color: var(--good); font-weight: 600; }
     .status:empty { display: none; }
     .result { display: grid; gap: 8px; margin-top: 12px; min-width: 0; }
@@ -136,6 +180,7 @@ const HYPE_TIMEOUT_MS = 2 * 60 * 1000;
     .files li { display: flex; gap: 6px; align-items: flex-start; overflow-wrap: anywhere; }
     .files li app-icon { color: var(--good); }
     .files li.bad, .files li.bad app-icon { color: var(--bad); }
+    .files li.skip, .files li.skip app-icon { color: var(--muted); }
   `]
 })
 export class HypeMergeComponent {
@@ -165,6 +210,11 @@ export class HypeMergeComponent {
 
   money(value: number | null): string {
     return value == null ? '-' : this.i18n.money(value, 'EUR');
+  }
+
+  /** a list of movements among the files taken: its rows in the account's period are never added */
+  hasList(r: HypeResult): boolean {
+    return r.files.some(f => f.ok && f.format === 'MOVEMENTS');
   }
 
   errorKey(code: string | null): MessageKey {
