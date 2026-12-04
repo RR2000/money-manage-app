@@ -52,7 +52,11 @@ describe('Import', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    // import by e-mail: off for these accounts
+    http.match('/api/inbound-mail/imports').forEach(r => r.flush(null, {status: 404, statusText: 'Not Found'}));
+    http.verify();
+  });
 
   const accountsCall = () => http.expectOne('/api/banks/transactions/accounts');
   const recentCall = (limit = '4') =>
@@ -548,7 +552,11 @@ describe('Import from a link', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    // import by e-mail: off for these accounts
+    http.match('/api/inbound-mail/imports').forEach(r => r.flush(null, {status: 404, statusText: 'Not Found'}));
+    http.verify();
+  });
 
   it('?type=PRICES&isin= of a security: the kind chosen, the security preselected, the prices checked', async () => {
     const harness = await RouterTestingHarness.create();

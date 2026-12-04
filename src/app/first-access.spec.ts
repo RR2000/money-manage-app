@@ -69,6 +69,9 @@ const EMPTY: Record<string, unknown> = {
   'GET /api/salary': {months: [], years: [], tfrToFund: 0}
 };
 
+/** the features a new user does not have: the backend answers 404 and the page draws nothing for them */
+const OFF = new Set(['GET /api/inbound-mail/imports', 'GET /api/inbound-mail/settings']);
+
 const PAGES: [string, Type<unknown>][] = [
   ['/', HomeComponent],
   ['/accounts', AccountsPageComponent],
@@ -107,6 +110,10 @@ describe('First access: every page of an empty account', () => {
       for (const req of pending) {
         const key = `${req.request.method} ${req.request.url}`;
         asked.push(key);
+        if (OFF.has(key)) {
+          req.flush(null, {status: 404, statusText: 'Not Found'});
+          continue;
+        }
         if (!(key in EMPTY)) {
           throw new Error('no empty answer for ' + key);
         }

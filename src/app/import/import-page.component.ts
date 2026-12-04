@@ -14,6 +14,7 @@ import {SampleDataComponent} from '../ui/sample-data.component';
 import {CALL_TIMEOUT_MS} from '../accounts/accounts.service';
 import {ImportFilesComponent} from './import-files.component';
 import {ImportRecentComponent} from './import-recent.component';
+import {ImportMailComponent} from './import-mail.component';
 
 /** what happened to an upload or a balance: words, and whether it went wrong */
 export interface Outcome {
@@ -31,12 +32,13 @@ interface BalanceRow {
 /**
  * /import: one place for every file (statements, exports of the apps, payslips): each one is recognised by what is
  * inside and checked before anything is written; then the latest imports, and today's balance of every account (the
- * balance of the days before is worked out from the movements). An empty account can start from the sample data.
+ * balance of the days before is worked out from the movements). An empty account can start from the sample data. The
+ * files sent by e-mail to the import address wait in their own card and join the list when the user opens them.
  */
 @Component({
   selector: 'app-import-page',
   imports: [FormsModule, RouterLink, TPipe, PageHeaderComponent, LoadStateComponent, IconComponent, SampleDataComponent,
-    ImportFilesComponent, ImportRecentComponent],
+    ImportFilesComponent, ImportRecentComponent, ImportMailComponent],
   template: `
     <div class="page">
       <app-page-header [title]="'nav.import' | t" [subtitle]="'import.subtitle' | t">
@@ -51,7 +53,10 @@ interface BalanceRow {
         </section>
       }
 
-      <app-import-files [accounts]="accountNames()" (imported)="imported()"/>
+      <app-import-mail #mail (opened)="files.addFromMail($event)"/>
+
+      <app-import-files #files [accounts]="accountNames()" (imported)="imported()"
+                        (mailFileDone)="mail.imported($event.origin, $event.added)"/>
 
       <app-import-recent/>
 

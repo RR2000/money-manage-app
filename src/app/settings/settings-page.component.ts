@@ -13,6 +13,7 @@ import {CALL_TIMEOUT_MS} from '../accounts/accounts.service';
 import {MessageKey} from '../i18n/messages.en';
 import {demoError} from '../demo/demo';
 import {DemoService} from '../demo/demo.service';
+import {InboundMailSettingsComponent} from '../import/inbound-mail-settings.component';
 
 /** The codes of /settings#oidc-link-error=code (the backend's OidcLinks and SecurityConfig) and their texts. */
 const LINK_ERRORS: Record<string, MessageKey> = {
@@ -29,7 +30,8 @@ const LINK_ERRORS: Record<string, MessageKey> = {
  */
 @Component({
   selector: 'app-settings-page',
-  imports: [FormsModule, TPipe, ThemeSwitchComponent, PageHeaderComponent, LoadStateComponent, IconComponent],
+  imports: [FormsModule, TPipe, ThemeSwitchComponent, PageHeaderComponent, LoadStateComponent, IconComponent,
+    InboundMailSettingsComponent],
   template: `
     <div class="page">
       <app-page-header [title]="'nav.settings' | t"/>
@@ -151,6 +153,11 @@ const LINK_ERRORS: Record<string, MessageKey> = {
             </div>
           </form>
         </section>
+      }
+
+      @if (state() === 'ready' && !account()?.demo) {
+        <!-- import by e-mail: drawn only when the server has it for this account -->
+        <app-inbound-mail-settings/>
       }
 
       <section class="card" aria-labelledby="settings-display">
