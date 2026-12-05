@@ -363,8 +363,8 @@ export class HomeComponent implements OnInit, OnDestroy {
     }
     for (const r of this.reminders().filter(x => x.due)) {
       items.push({kind: 'warn', icon: 'import',
-        title: t('home.todo.staleAccount', {name: r.account, date: this.i18n.date(r.lastDate)}),
-        text: t('home.todo.staleAccount.text', {days: r.daysSince ?? 0}),
+        title: t('home.todo.staleAccount', {name: r.account, date: this.i18n.date(r.since)}),
+        text: t('home.todo.staleAccount.text'),
         action: {label: t('home.todo.importStatement'), link: '/import', primary: true,
           query: r.kind ? {type: r.kind} : undefined}});
     }

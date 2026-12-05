@@ -688,18 +688,21 @@ describe('Home', () => {
     latestCall().flush([]);
     const base = {enabled: true, days: 30, automatic: true, kind: null};
     flushInstruments([], [
-      {...base, accountId: 'a1', account: 'Conto Bollette', lastDate: '2026-10-20', daysSince: 46, due: true, kind: 'REVOLUT'},
-      {...base, accountId: 'a2', account: 'Conto Fresco', lastDate: '2026-12-01', daysSince: 4, due: false},
-      {...base, accountId: 'a3', account: 'Conto Senza Storia', lastDate: '2026-09-01', daysSince: 95, due: true}]);
+      {...base, accountId: 'a1', account: 'Conto Bollette', lastDate: '2026-10-12', lastImport: '2026-10-20', since: '2026-10-20',
+        daysSince: 46, due: true, kind: 'REVOLUT'},
+      {...base, accountId: 'a2', account: 'Conto Fresco', lastDate: '2026-12-01', lastImport: null, since: '2026-12-01',
+        daysSince: 4, due: false},
+      {...base, accountId: 'a3', account: 'Conto Senza Storia', lastDate: '2026-09-01', lastImport: null, since: '2026-09-01',
+        daysSince: 95, due: true}]);
     flushCosts();
     fixture.detectChanges();
     const items = Array.from(el.querySelectorAll('.todo li'));
     expect(items.map(li => text(li.querySelector('.t')))).toEqual(
-      ['Conto Bollette: no movements since 20 Oct 2026', 'Conto Senza Storia: no movements since 1 Sept 2026']);
-    expect(text(items[0].querySelector('.small'))).toBe('The newest movement is 46 days old: import a new statement.');
+      ['Conto Bollette: not updated since 20 Oct 2026', 'Conto Senza Storia: not updated since 1 Sept 2026']);
+    expect(text(items[0].querySelector('.small'))).toBe('Import the latest statement to bring it up to date.');
     expect(items[0].classList.contains('warn')).toBe(true);
     const go = items[0].querySelector('.act a')!;
-    expect(text(go)).toBe('Import');
+    expect(text(go)).toBe('Import a statement');
     expect(go.getAttribute('href')).toBe('/import?type=REVOLUT');
     // no import in the history: the import page finds the kind from the file
     expect(items[1].querySelector('.act a')?.getAttribute('href')).toBe('/import');

@@ -159,7 +159,12 @@ export class AccountPageComponent {
       return;
     }
     this.service.reminders().subscribe({
-      next: list => this.reminder.set(list.find(r => r.accountId === detail.id) ?? null),
+      // a late answer for an account left meanwhile is dropped
+      next: list => {
+        if (this.id() === detail.id) {
+          this.reminder.set(list.find(r => r.accountId === detail.id) ?? null);
+        }
+      },
       error: () => this.reminder.set(null)
     });
   }

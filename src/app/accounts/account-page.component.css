@@ -7,7 +7,8 @@ app-page-header { margin-bottom: 0; }
 .small { font-size: .85rem; margin: 0; }
 .card > .btn { justify-self: start; }
 .error { margin: 0; }
-a.chip { text-decoration: none; }
+/* a chip that leads somewhere: a target as large as a button */
+a.chip { text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; padding-inline: 12px; }
 @media (max-width: 960px) {
   .grid { grid-template-columns: minmax(0, 1fr); }
 }
