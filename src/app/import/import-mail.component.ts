@@ -1,4 +1,4 @@
-import {Component, inject, OnInit, output, signal} from '@angular/core';
+import {Component, DestroyRef, inject, OnInit, output, signal} from '@angular/core';
 import {HttpErrorResponse} from '@angular/common/http';
 import {forkJoin} from 'rxjs';
 import {I18nService} from '../i18n/i18n.service';
@@ -136,8 +136,14 @@ const REASONS: Record<string, MessageKey> = {
   `]
 })
 export class ImportMailComponent implements OnInit {
+  /** while a mail is being checked on the server, the list is read again every few seconds (at most a few minutes) */
+  static readonly RECHECK_MS = 3000;
+  static readonly RECHECK_TIMES = 40;
+
   readonly i18n = inject(I18nService);
   private service = inject(ImportMailService);
+  private recheck: ReturnType<typeof setTimeout> | null = null;
+  private rechecks = 0;
 
   /** the files of a mail, for the list of the page */
   readonly opened = output<MailFileOpened[]>();
@@ -155,8 +161,32 @@ export class ImportMailComponent implements OnInit {
   readonly asking = signal<number | null>(null);
   readonly notes = signal<Record<number, { text: string; error: boolean }>>({});
 
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.stopRecheck());
+  }
+
   ngOnInit(): void {
     this.load();
+  }
+
+  private stopRecheck(): void {
+    if (this.recheck !== null) {
+      clearTimeout(this.recheck);
+      this.recheck = null;
+    }
+  }
+
+  /** a mail still being checked: read the list again in a while, so that its kinds and outcomes appear */
+  private recheckLater(mails: PendingMail[]): void {
+    this.stopRecheck();
+    if (!mails.some(m => !m.checked) || this.rechecks >= ImportMailComponent.RECHECK_TIMES) {
+      return;
+    }
+    this.rechecks++;
+    this.recheck = setTimeout(() => {
+      this.recheck = null;
+      this.load();
+    }, ImportMailComponent.RECHECK_MS);
   }
 
   load(): void {
@@ -168,6 +198,7 @@ export class ImportMailComponent implements OnInit {
         this.address.set(p.address);
         this.mails.set(p.mails);
         this.state.set('ready');
+        this.recheckLater(p.mails);
       },
       error: (err: unknown) => this.state.set(err instanceof HttpErrorResponse && err.status === 404 ? 'off' : 'error')
     });

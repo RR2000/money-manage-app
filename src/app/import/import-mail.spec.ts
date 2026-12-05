@@ -146,6 +146,26 @@ describe('Import by e-mail', () => {
     expect(text(el.querySelector('app-import-mail section'))).toContain('Nothing waiting');
   });
 
+  it('a mail still being checked: the list is read again until it is checked', () => {
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+    try {
+      const {fixture, el} = open({address: 'money@example.org', mails: [mail({checked: false,
+        files: [mailFile(11, 'revolut.csv', {kind: null, sure: null, account: null, fresh: null, there: null,
+          look: null, outcome: null})]})]});
+      expect(text(el.querySelector('app-import-mail .wait'))).toContain('Checking');
+      vi.advanceTimersByTime(3000);
+      http.expectOne('/api/inbound-mail/imports').flush({address: 'money@example.org', mails: [mail()]});
+      fixture.detectChanges();
+      expect(el.querySelector('app-import-mail .wait')).toBeNull();
+      expect(text(el.querySelector('app-import-mail .outcome'))).toBe('12 new, 3 already there');
+      // checked: no more reads
+      vi.advanceTimersByTime(10000);
+      http.expectNone('/api/inbound-mail/imports');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('the same mail opened twice: its files are in the list once', () => {
     const {fixture, el} = open({address: 'money@example.org', mails: [mail({files: [mailFile(11, 'revolut.csv')]})]});
     const card = el.querySelector('app-import-mail section')!;
