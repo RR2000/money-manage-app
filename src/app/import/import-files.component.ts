@@ -417,7 +417,7 @@ export class ImportFilesComponent implements OnInit, OnDestroy {
   readonly summary = computed(() => {
     this.i18n.lang();
     const t = (key: MessageKey, count: number) => this.i18n.t(count === 1 ? `${key}.one` as MessageKey : key, {count});
-    const totals = {movements: 0, trades: 0, crypto: 0, payslips: 0, certificates: 0, prices: 0};
+    const totals = {movements: 0, trades: 0, crypto: 0, payslips: 0, certificates: 0, pension: 0, prices: 0};
     for (const r of this.readyRows()) {
       const o = outlookOf(r.kind!, r.result);
       if (o.unit === 'salary') {
@@ -433,6 +433,7 @@ export class ImportFilesComponent implements OnInit, OnDestroy {
       totals.crypto ? t('import.unit.crypto', totals.crypto) : '',
       totals.payslips ? t('salary.import.payslips', totals.payslips) : '',
       totals.certificates ? t('salary.import.certificates', totals.certificates) : '',
+      totals.pension ? t('import.unit.pension', totals.pension) : '',
       totals.prices ? t('import.unit.prices', totals.prices) : ''
     ].filter(Boolean);
     const rows = this.rows().filter(r => r.state !== 'done');

@@ -6,7 +6,10 @@ import {MessageKey} from '../i18n/messages.en';
 import {IconComponent} from '../ui/icon.component';
 import {ImportKind} from './import-kinds';
 import {mergesOf, outlookOf} from './import-outlook';
-import {BankPreview, BrokerCheck, HypeResult, IntesaDoubt, IntesaQuarter, IntesaResult, MergeResult, PricesPreview} from './import-types';
+import {
+  BankPreview, BrokerCheck, HypeResult, IntesaDoubt, IntesaQuarter, IntesaResult, MergeResult, PensionStatementsImport,
+  PricesPreview
+} from './import-types';
 import {Reconciliation} from '../investments/degiro-review.component';
 import {CryptoImportResult} from '../crypto/crypto.service';
 import {SalaryImport} from '../salary/salary.service';
@@ -198,6 +201,24 @@ import {SalaryImport} from '../salary/salary.service';
               </ul>
             }
           }
+          @case ('pension') {
+            @if (pension(); as r) {
+              @if (r.fund) {
+                <p class="small">{{ (r.newFund ? 'import.preview.pension.newFund' : 'import.preview.pension.fund') | t: {fund: r.fund} }}</p>
+              }
+              <ul class="files">
+                @for (f of r.files; track $index) {
+                  <li [class.bad]="f.status !== 'NEW' && f.status !== 'THERE'">
+                    <app-icon [name]="f.status === 'NEW' || f.status === 'THERE' ? 'ok' : 'warn'"/>
+                    <span>{{ f.year !== null ? ('import.preview.pension.year' | t: {year: f.year}) : f.name }} · {{ pensionStatus(f.status) | t }}
+                      @if (f.value !== null && f.day) { · {{ 'import.preview.pension.value' | t: {value: i18n.money(f.value, 'EUR'), day: i18n.date(f.day)} }}}
+                      @if (f.movementsAdded) { · {{ (f.movementsAdded === 1 ? 'import.preview.pension.ops.one' : 'import.preview.pension.ops') | t: {count: f.movementsAdded} }}}
+                      @if (f.year !== null) {<span class="name">{{ f.name }}</span>}</span>
+                  </li>
+                }
+              </ul>
+            }
+          }
           @case ('prices') {
             @if (prices(); as p) {
               @if (p.from && p.to) {
@@ -291,6 +312,8 @@ export class ImportPreviewComponent {
       case 'PAYSLIP':
       case 'TAX_CERTIFICATE':
         return 'salary';
+      case 'PENSION_FUND_STATEMENT':
+        return 'pension';
       case 'PRICES':
         return 'prices';
       default:
@@ -308,6 +331,7 @@ export class ImportPreviewComponent {
   readonly bank = computed(() => this.result() as BankPreview);
   readonly crypto = computed(() => this.result() as CryptoImportResult);
   readonly salary = computed(() => this.result() as SalaryImport);
+  readonly pension = computed(() => this.result() as PensionStatementsImport);
   readonly prices = computed(() => this.result() as PricesPreview);
   readonly portfolio = computed(() => this.result() as Reconciliation);
 
@@ -375,6 +399,11 @@ export class ImportPreviewComponent {
     }
     const month = this.i18n.month(period.substring(0, 7));
     return period.endsWith('-13') ? `${month} · ${this.i18n.t('salary.thirteenth')}` : month;
+  }
+
+  pensionStatus(status: string): MessageKey {
+    const k = `import.pension.status.${status}`;
+    return this.i18n.has(k) ? k : 'import.pension.status.UNREADABLE';
   }
 
   salaryStatus(status: string): MessageKey {

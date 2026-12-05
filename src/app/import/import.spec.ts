@@ -6,7 +6,7 @@ import {provideRouter} from '@angular/router';
 import {RouterTestingHarness} from '@angular/router/testing';
 import {ImportPageComponent, parseAmount} from './import-page.component';
 import {ImportFilesComponent} from './import-files.component';
-import {DetectedFile, HypeResult, MergeResult, RecentImport} from './import-types';
+import {DetectedFile, HypeResult, MergeResult, PensionStatementsImport, RecentImport} from './import-types';
 import {I18nService} from '../i18n/i18n.service';
 
 // made-up data only
@@ -311,6 +311,33 @@ describe('Import', () => {
     expect(text(row.querySelectorAll('.files li')[2])).toContain('Skipped: the other file already covers these days.');
     expect(text(button(row, 'Import these files'))).toBe('Import these files');
     expect(text(allButton(el))).toBe('Import 2 files (94 movements)');
+  });
+
+  it('the statements of a pension fund go in one request into the fund, each year said with its status', () => {
+    const {fixture, el, drop} = open([]);
+    drop([file('statement-2030.pdf'), file('statement-2031.pdf')], [
+      detected('statement-2030.pdf', {kind: 'PENSION_FUND_STATEMENT', sure: true, reason: null, account: null}),
+      detected('statement-2031.pdf', {kind: 'PENSION_FUND_STATEMENT', sure: true, reason: null, account: null})]);
+    expect(rowsOf(el).length).toBe(1);
+    const dry = http.expectOne('/api/pension-funds/statements');
+    expect(form(dry).getAll('files').map(f => (f as File).name)).toEqual(['statement-2030.pdf', 'statement-2031.pdf']);
+    expect(form(dry).get('dryRun')).toBe('true');
+    const result: PensionStatementsImport = {dryRun: true, fundId: 3, fund: 'Fondo Esempio', newFund: false,
+      statementsAdded: 1, movementsAdded: 14, movementsThere: 12, files: [
+        {name: 'statement-2030.pdf', year: 2030, day: '2030-12-31', status: 'THERE', value: 3000, tfrInYear: 1800,
+          movements: 12, movementsAdded: 0, movementsThere: 12, problems: []},
+        {name: 'statement-2031.pdf', year: 2031, day: '2031-12-31', status: 'NEW', value: 6000, tfrInYear: 2000,
+          movements: 14, movementsAdded: 14, movementsThere: 0, problems: []}]};
+    dry.flush(result);
+    fixture.detectChanges();
+    const row = rowsOf(el)[0];
+    expect(text(row.querySelector('.kind'))).toBe('Pension fund statement (PDF)');
+    expect(text(row.querySelector('app-import-preview'))).toContain('Into the fund Fondo Esempio');
+    const files = Array.from(row.querySelectorAll('.files li')).map(text);
+    expect(files[0]).toContain('Statement 2030 · already there');
+    expect(files[1]).toContain('Statement 2031 · new · worth €6,000.00 on 31 Dec 2031 · 14 operations to add');
+    expect(text(el.querySelector('.summary'))).toBe('Ready: 1 pension fund statement from 2 files.');
+    expect(text(allButton(el))).toBe('Import 2 files');
   });
 
   it('a Degiro portfolio is only compared: no account, no import, not counted', async () => {

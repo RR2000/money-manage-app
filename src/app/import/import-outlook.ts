@@ -1,5 +1,7 @@
 import {ImportKind, ImportUnit, kindMeta} from './import-kinds';
-import {BankPreview, BrokerCheck, HypeResult, IntesaResult, MergeResult, PricesPreview} from './import-types';
+import {
+  BankPreview, BrokerCheck, HypeResult, IntesaResult, MergeResult, PensionStatementsImport, PricesPreview
+} from './import-types';
 import {CryptoImportResult} from '../crypto/crypto.service';
 import {SalaryImport} from '../salary/salary.service';
 import {I18nService} from '../i18n/i18n.service';
@@ -84,6 +86,15 @@ export function outlookOf(kind: ImportKind, result: unknown): Outlook {
       o.look = r.files.filter(f => f.status !== 'THERE' && f.status !== 'NEW').length;
       break;
     }
+    case 'PENSION_FUND_STATEMENT': {
+      const r = result as PensionStatementsImport;
+      o.fresh = r.statementsAdded;
+      o.there = r.files.filter(f => f.status === 'THERE').length;
+      o.look = r.files.filter(f => f.status !== 'THERE' && f.status !== 'NEW').length;
+      // a statement that is there can still bring operations it did not have
+      o.something = r.movementsAdded > 0;
+      break;
+    }
     case 'PRICES': {
       const r = result as PricesPreview;
       o.fresh = r.rows;
@@ -116,6 +127,8 @@ export function addedOf(kind: ImportKind, written: unknown, dry: unknown): { add
       const r = written as SalaryImport;
       return {added: r.payslipsAdded + r.certificatesAdded, look: outlookOf(kind, written).look};
     }
+    case 'PENSION_FUND_STATEMENT':
+      return {added: (written as PensionStatementsImport).statementsAdded, look: outlookOf(kind, written).look};
     case 'PRICES':
       return {added: (written as { imported: number }).imported, look: 0};
     default:
