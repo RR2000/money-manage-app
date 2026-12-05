@@ -45,7 +45,7 @@
             <li [class]="item.kind">
               <app-icon [name]="item.icon"/>
               <div><span class="t">{{ item.title }}</span><div class="small">{{ item.text }}</div></div>
-              <div class="act"><a class="btn" [class.primary]="item.action.primary" [routerLink]="item.action.link">{{ item.action.label }}</a></div>
+              <div class="act"><a class="btn" [class.primary]="item.action.primary" [routerLink]="item.action.link" [queryParams]="item.action.query ?? null">{{ item.action.label }}</a></div>
             </li>
           }
         </ul>

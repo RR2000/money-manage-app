@@ -124,6 +124,29 @@ export interface BalancePoint {
   balance: number;
 }
 
+/**
+ * The reminder to import a new statement (GET /api/money-accounts/reminders), of an account fed by files: on or off,
+ * after how many days; `automatic`: no choice made (on for an account updated in the last year, after 30 days);
+ * `lastDate`: its newest movement from a file, `lastImport`: its latest import, `since`: the later of the two;
+ * `due`: on and `since` older than its days; `kind`: the import kind of its latest import.
+ */
+export interface AccountReminder {
+  accountId: string;
+  account: string;
+  enabled: boolean;
+  days: number;
+  automatic: boolean;
+  lastDate: string | null;
+  lastImport: string | null;
+  since: string | null;
+  daysSince: number | null;
+  due: boolean;
+  kind: string | null;
+}
+
+/** the days a reminder can wait, as the server takes them */
+export const REMINDER_MAX_DAYS = 365;
+
 /** The bank link of a money account, when a bank imports into it. */
 export interface AccountBank {
   link: BankLink;
@@ -177,6 +200,15 @@ export class AccountsService {
 
   deleteDerivedBalance(id: number, balanceId: number): Observable<DerivedAccount> {
     return this.http.delete<DerivedAccount>(`/api/derived-accounts/${id}/balance/${balanceId}`)
+      .pipe(timeout(CALL_TIMEOUT_MS));
+  }
+
+  reminders(): Observable<AccountReminder[]> {
+    return this.http.get<AccountReminder[]>('/api/money-accounts/reminders').pipe(timeout(CALL_TIMEOUT_MS));
+  }
+
+  setReminder(id: string, enabled: boolean, days: number | null): Observable<AccountReminder> {
+    return this.http.put<AccountReminder>(`/api/money-accounts/${encodeURIComponent(id)}/reminder`, {enabled, days})
       .pipe(timeout(CALL_TIMEOUT_MS));
   }
 

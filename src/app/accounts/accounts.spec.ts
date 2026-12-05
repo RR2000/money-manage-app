@@ -4,7 +4,7 @@ import {HttpTestingController, provideHttpClientTesting} from '@angular/common/h
 import {provideRouter, Router} from '@angular/router';
 import {AccountsPageComponent} from './accounts-page.component';
 import {AccountPageComponent} from './account-page.component';
-import {AccountDetail, Movement, MoneyAccount} from './accounts.service';
+import {AccountDetail, AccountReminder, Movement, MoneyAccount} from './accounts.service';
 import {MovementsComponent} from './movements.component';
 import {DeleteAccountComponent} from './delete-account.component';
 import {I18nService} from '../i18n/i18n.service';
@@ -27,6 +27,12 @@ function movement(id: number, datetime: string, description: string, amount: num
   return {id, datetime, description, amount, currency: 'EUR', source, balance: null};
 }
 
+function reminder(overrides: Partial<AccountReminder> = {}): AccountReminder {
+  return {accountId: 'a1b2c3d4e5f6', account: 'Conto vecchio', enabled: true, days: 30, automatic: true,
+    lastDate: '2026-10-25', lastImport: '2026-10-31', since: '2026-10-31', daysSince: 40, due: true, kind: 'REVOLUT',
+    ...overrides};
+}
+
 describe('Accounts', () => {
   let http: HttpTestingController;
 
@@ -36,7 +42,11 @@ describe('Accounts', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  // the reminder of an account has a test of its own: the other tests answer "none"
+  afterEach(() => {
+    http.match('/api/money-accounts/reminders').forEach(r => r.flush([]));
+    http.verify();
+  });
 
   const buttons = (el: HTMLElement, text: string) =>
     Array.from(el.querySelectorAll('button')).filter(b => b.textContent?.trim() === text);
@@ -209,6 +219,117 @@ describe('Accounts', () => {
     expect(filtered.request.body.kind).toBe('IN');
     filtered.flush({items: [], hasMore: false});
     vi.useRealTimers();
+  });
+
+  it('the reminder of an account fed by files: due, with the way to its import; switched off and saved', async () => {
+    const fixture = TestBed.createComponent(AccountPageComponent);
+    fixture.componentRef.setInput('id', 'a1b2c3d4e5f6');
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    http.expectOne('/api/money-accounts/a1b2c3d4e5f6').flush(detail({lastDate: '2026-10-31'}));
+    http.expectOne('/api/money-accounts/reminders').flush([reminder({accountId: 'ffffffffffff', account: 'Altro'}),
+      reminder()]);
+    http.expectOne(r => r.url === '/api/money-accounts/a1b2c3d4e5f6/balances').flush([]);
+    fixture.detectChanges();
+    http.expectOne('/api/money-accounts/a1b2c3d4e5f6/movements').flush({items: [], hasMore: false});
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const chip = el.querySelector<HTMLAnchorElement>('app-page-header a.chip.warn')!;
+    expect(chip.textContent?.trim()).toBe('Not updated for 40 days');
+    expect(chip.getAttribute('href')).toBe('/import?type=REVOLUT');
+    const box = el.querySelector('app-account-reminder')!;
+    expect(box.querySelector('h3')?.textContent).toBe('Statement reminder');
+    expect(box.querySelector('.state.due')?.textContent?.trim())
+      .toBe('Not updated since 31 Oct 2026, 40 days ago: import the latest statement.');
+    expect(box.querySelector('a.btn')?.getAttribute('href')).toBe('/import?type=REVOLUT');
+    expect(box.textContent).toContain('Not chosen yet: the app keeps it on for accounts updated in the last year.');
+
+    const check = box.querySelector<HTMLInputElement>('input[type=checkbox]')!;
+    expect(check.checked).toBe(true);
+    const days = box.querySelector<HTMLInputElement>('#reminder-days')!;
+    expect(days.value).toBe('30');
+    const save = buttons(box as HTMLElement, 'Save')[0];
+    // nothing changed: nothing to save, also while the app chooses
+    expect(save.disabled).toBe(true);
+    days.value = '';
+    days.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    // what is typed stays as typed
+    expect(days.value).toBe('');
+    expect(days.getAttribute('aria-invalid')).toBe('true');
+    expect(box.querySelector('#reminder-days-err')?.textContent?.trim()).toBe('Enter a whole number from 1 to 365.');
+    expect(days.getAttribute('aria-describedby')).toBe('reminder-days-err reminder-days-hint');
+    expect(save.disabled).toBe(true);
+
+    check.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(days.disabled).toBe(true);
+    expect(box.querySelector('#reminder-days-err')).toBeNull();
+    expect(save.disabled).toBe(false);
+    save.click();
+    const put = http.expectOne('/api/money-accounts/a1b2c3d4e5f6/reminder');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({enabled: false, days: null});
+    put.flush(reminder({enabled: false, automatic: false, due: false}));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('app-page-header a.chip.warn')).toBeNull();
+    expect(box.querySelector('[role=status]')?.textContent?.trim()).toBe('Saved');
+    expect(box.querySelector('.state')?.textContent?.trim())
+      .toBe('Off: Home does not tell you when this account falls behind.');
+    expect(box.querySelector('a.btn')).toBeNull();
+  });
+
+  it('a reminder not saved says so; off by the app for an account silent for a year; a linked account does not ask', async () => {
+    const fixture = TestBed.createComponent(AccountPageComponent);
+    fixture.componentRef.setInput('id', 'a1b2c3d4e5f6');
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    http.expectOne('/api/money-accounts/a1b2c3d4e5f6').flush(detail());
+    http.expectOne('/api/money-accounts/reminders').flush([reminder({due: false, daysSince: 3, automatic: false})]);
+    http.expectOne(r => r.url === '/api/money-accounts/a1b2c3d4e5f6/balances').flush([]);
+    fixture.detectChanges();
+    http.expectOne('/api/money-accounts/a1b2c3d4e5f6/movements').flush({items: [], hasMore: false});
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const box = el.querySelector('app-account-reminder')!;
+    expect(box.querySelector('.state')?.textContent?.trim())
+      .toBe('Up to date as of 31 Oct 2026. Home tells you after 30 days without a new statement.');
+    const save = buttons(box as HTMLElement, 'Save')[0];
+    expect(save.disabled).toBe(true);
+    const days = box.querySelector<HTMLInputElement>('#reminder-days')!;
+    days.value = '45';
+    days.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    save.click();
+    const put = http.expectOne('/api/money-accounts/a1b2c3d4e5f6/reminder');
+    expect(put.request.body).toEqual({enabled: true, days: 45});
+    put.flush('', {status: 500, statusText: 'Server Error'});
+    fixture.detectChanges();
+    expect(box.querySelector('[role=alert]')?.textContent?.trim()).toBe('Not saved. Try again.');
+    expect(box.querySelector('[role=status]')?.textContent?.trim()).toBe('');
+
+    // the app switched it off: the page says why
+    fixture.componentInstance.reminder.set(reminder({enabled: false, due: false, daysSince: 400}));
+    fixture.detectChanges();
+    expect(box.querySelector('.state')?.textContent?.trim())
+      .toBe('Off: nothing new for more than a year, so the account looks closed. Switch it on to be told.');
+
+    const linked = TestBed.createComponent(AccountPageComponent);
+    linked.componentRef.setInput('id', 'a1b2c3d4e5f6');
+    linked.detectChanges();
+    http.expectOne('/api/money-accounts/a1b2c3d4e5f6').flush(detail({linked: true}));
+    http.expectNone('/api/money-accounts/reminders');
+    linked.detectChanges();
+    http.match(() => true).forEach(r => r.flush(r.request.url.endsWith('/movements') ? {items: [], hasMore: false} : []));
+    linked.detectChanges();
+    expect(linked.nativeElement.querySelector('app-account-reminder')).toBeNull();
   });
 
   it('deletes an account only when its name is typed again', async () => {

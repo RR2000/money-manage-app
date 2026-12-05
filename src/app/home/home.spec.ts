@@ -11,6 +11,7 @@ import {Instrument} from '../instruments/instruments.component';
 import {isoDay} from '../accounts/account-page.component';
 import {I18nService} from '../i18n/i18n.service';
 import {FixedCosts} from '../costs/costs.service';
+import {AccountReminder} from '../accounts/accounts.service';
 
 // made-up data only
 function point(date: string, cash: number, investments = 0, realEstate = 0, otherAssets = 0, debts = 0): NetWorthPoint {
@@ -62,6 +63,7 @@ describe('Home', () => {
   // the plan card has a test of its own: the other tests answer "no plan"
   afterEach(() => {
     http.match('/api/plans').forEach(r => r.flush({money: null, plans: []}));
+    http.match('/api/money-accounts/reminders').forEach(r => r.flush([]));
     http.verify();
   });
 
@@ -75,8 +77,11 @@ describe('Home', () => {
   const netWorthCall = () => http.expectOne(r => r.url === '/api/net-worth');
   const latestCall = () => http.expectOne(r => r.url === '/api/money-accounts/movements/latest');
   const instrumentsCall = () => http.expectOne('/api/instruments');
-  const flushInstruments = (list: Instrument[]) => instrumentsCall().flush({instruments: list, alphaVantage: false,
-    alphaVantageLeftToday: 0});
+  // the reminders go with the instruments: both are lines of "To do"
+  const flushInstruments = (list: Instrument[], reminders: AccountReminder[] = []) => {
+    instrumentsCall().flush({instruments: list, alphaVantage: false, alphaVantageLeftToday: 0});
+    http.match('/api/money-accounts/reminders').forEach(r => r.flush(reminders));
+  };
   const costsCall = () => http.expectOne(r => r.url === '/api/fixed-costs');
   const flushCosts = (answer: FixedCosts = costs()) => costsCall().flush(answer);
   const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
@@ -675,6 +680,33 @@ describe('Home', () => {
     flushInstruments([]);
     flushCosts();
   }
+
+  it('an account fed by files with no new movements: a line of To do that leads to the import of its kind', () => {
+    const fixture = open();
+    const el: HTMLElement = fixture.nativeElement;
+    netWorthCall().flush(netWorth());
+    latestCall().flush([]);
+    const base = {enabled: true, days: 30, automatic: true, kind: null};
+    flushInstruments([], [
+      {...base, accountId: 'a1', account: 'Conto Bollette', lastDate: '2026-10-12', lastImport: '2026-10-20', since: '2026-10-20',
+        daysSince: 46, due: true, kind: 'REVOLUT'},
+      {...base, accountId: 'a2', account: 'Conto Fresco', lastDate: '2026-12-01', lastImport: null, since: '2026-12-01',
+        daysSince: 4, due: false},
+      {...base, accountId: 'a3', account: 'Conto Senza Storia', lastDate: '2026-09-01', lastImport: null, since: '2026-09-01',
+        daysSince: 95, due: true}]);
+    flushCosts();
+    fixture.detectChanges();
+    const items = Array.from(el.querySelectorAll('.todo li'));
+    expect(items.map(li => text(li.querySelector('.t')))).toEqual(
+      ['Conto Bollette: not updated since 20 Oct 2026', 'Conto Senza Storia: not updated since 1 Sept 2026']);
+    expect(text(items[0].querySelector('.small'))).toBe('Import the latest statement to bring it up to date.');
+    expect(items[0].classList.contains('warn')).toBe(true);
+    const go = items[0].querySelector('.act a')!;
+    expect(text(go)).toBe('Import a statement');
+    expect(go.getAttribute('href')).toBe('/import?type=REVOLUT');
+    // no import in the history: the import page finds the kind from the file
+    expect(items[1].querySelector('.act a')?.getAttribute('href')).toBe('/import');
+  });
 
   it('the plan: where the investments are against it in one sentence (the chart is on its page), and the way to open it', () => {
     const fixture = open();
