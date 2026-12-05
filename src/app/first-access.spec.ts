@@ -30,6 +30,7 @@ const EMPTY: Record<string, unknown> = {
   'GET /api/auth/providers': {password: true, github: false, passwordReset: false, oidc: false},
   'GET /api/money-accounts': [],
   'GET /api/money-accounts/movements/latest': [],
+  'GET /api/money-accounts/reminders': [],
   'POST /api/money-accounts/movements': {items: [], hasMore: false},
   'GET /api/banks/transactions/accounts': [],
   'GET /api/imports/recent': [],

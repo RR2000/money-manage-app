@@ -7,6 +7,11 @@
           <a class="chip warn" routerLink="/banks"><app-icon name="warn"/>{{ 'account.consentDays' | t: {days: consentDays()!} }}</a>
         }
       }
+      @if (reminder(); as r) {
+        @if (r.due) {
+          <a class="chip warn" routerLink="/import" [queryParams]="r.kind ? {type: r.kind} : null"><app-icon name="warn"/>{{ 'account.reminder.chip' | t: {days: r.daysSince ?? 0} }}</a>
+        }
+      }
     </app-page-header>
 
     <div class="grid">
@@ -72,6 +77,9 @@
       } @else if (d.linked) {
         <p class="small muted">{{ 'accounts.linked.hint' | t }} <a routerLink="/banks">{{ 'accounts.toBanks' | t }}</a></p>
       } @else {
+        @if (reminder(); as r) {
+          <app-account-reminder [reminder]="r" (changedReminder)="reminder.set($event)"/>
+        }
         <app-delete-account [name]="d.name" [rows]="d.rows" [firstDate]="d.firstDate" [lastDate]="d.lastDate"
                             (deleted)="deleted($event)"/>
       }

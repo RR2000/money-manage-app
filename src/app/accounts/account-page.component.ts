@@ -1,6 +1,7 @@
 import {Component, computed, effect, inject, input, signal, untracked} from '@angular/core';
 import {Router, RouterLink} from '@angular/router';
-import {AccountDetail, AccountsService, BalancePoint, consentDaysLeft} from './accounts.service';
+import {AccountDetail, AccountReminder, AccountsService, BalancePoint, consentDaysLeft} from './accounts.service';
+import {AccountReminderComponent} from './account-reminder.component';
 import {MovementsComponent} from './movements.component';
 import {DeleteAccountComponent} from './delete-account.component';
 import {BankAccount, BankingService, BankLink, isNotFound} from '../banks/banking.service';
@@ -28,12 +29,13 @@ const RANGES: { range: Range; label: MessageKey; months: number | null }[] = [
 
 /**
  * /accounts/:id, the page of one money account: balance and its history, this month's money in and out, the bank that
- * imports into it (consent, last sync, "Sync now", "Replace with the bank's data"), the movements, and "Delete account".
+ * imports into it (consent, last sync, "Sync now", "Replace with the bank's data"), the movements, the reminder to
+ * import a new statement (an account fed by files), and "Delete account".
  */
 @Component({
   selector: 'app-account-page',
   imports: [RouterLink, TPipe, PageHeaderComponent, LoadStateComponent, FigureComponent, AmountComponent, ChartComponent,
-    IconComponent, MovementsComponent, DeleteAccountComponent, BankHistoryComponent],
+    IconComponent, MovementsComponent, DeleteAccountComponent, BankHistoryComponent, AccountReminderComponent],
   templateUrl: './account-page.component.html',
   styleUrl: './account-page.component.css'
 })
@@ -56,6 +58,8 @@ export class AccountPageComponent {
   readonly bank = signal<{ link: BankLink; account: BankAccount } | null>(null);
   readonly syncing = signal(false);
   readonly syncError = signal(false);
+  /** the reminder to import a new statement, for an account fed only by files */
+  readonly reminder = signal<AccountReminder | null>(null);
 
   readonly consentDays = computed(() => {
     const bank = this.bank();
@@ -97,6 +101,7 @@ export class AccountPageComponent {
         this.state.set('ready');
         this.loadChart();
         this.loadBank(detail);
+        this.loadReminder(detail);
       },
       // an address of an account that is not there (deleted, or an old link): said so, not "Retry"
       error: (err: unknown) => this.state.set(isNotFound(err) ? 'empty' : 'error')
@@ -144,6 +149,18 @@ export class AccountPageComponent {
         this.bank.set(null);
       },
       error: () => this.bank.set(null)
+    });
+  }
+
+  /** the reminder of this account, when it has one; without it the page is the same */
+  private loadReminder(detail: AccountDetail): void {
+    this.reminder.set(null);
+    if (detail.linked) {
+      return;
+    }
+    this.service.reminders().subscribe({
+      next: list => this.reminder.set(list.find(r => r.accountId === detail.id) ?? null),
+      error: () => this.reminder.set(null)
     });
   }
 

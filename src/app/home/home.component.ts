@@ -7,7 +7,7 @@ import {RouterLink} from '@angular/router';
 import {Subscription} from 'rxjs';
 import {HomeService, LatestMovement, NetWorth, NetWorthPoint, STALE_PRICE_DAYS, daysSince} from './home.service';
 import {CONSENT_WARN_DAYS, isoDay} from '../accounts/account-page.component';
-import {consentDaysLeft} from '../accounts/accounts.service';
+import {AccountReminder, AccountsService, consentDaysLeft} from '../accounts/accounts.service';
 import {BankingService, BankLink} from '../banks/banking.service';
 import {Instrument} from '../instruments/instruments.component';
 import {I18nService} from '../i18n/i18n.service';
@@ -64,7 +64,7 @@ export interface TodoItem {
   icon: IconName;
   title: string;
   text: string;
-  action: { label: string; link: string; primary: boolean };
+  action: { label: string; link: string; primary: boolean; query?: Record<string, string> };
 }
 
 /** A box of the net worth (cash, investments...), with the page it leads to; `signed`: debts, with their minus. */
@@ -93,6 +93,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   private service = inject(HomeService);
   private costs = inject(CostsService);
   private plans = inject(PlanService);
+  private accounts = inject(AccountsService);
   readonly banking = inject(BankingService);
   private injector = inject(Injector);
   private document = inject(DOCUMENT);
@@ -127,6 +128,9 @@ export class HomeComponent implements OnInit, OnDestroy {
   readonly movementsState = signal<LoadState>('loading');
   readonly instruments = signal<Instrument[]>([]);
   readonly instrumentsState = signal<LoadState>('loading');
+  /** the accounts fed by files whose newest movement is older than their reminder's days */
+  readonly reminders = signal<AccountReminder[]>([]);
+  readonly remindersState = signal<LoadState>('loading');
   readonly links = signal<BankLink[]>([]);
   readonly linksState = signal<LoadState>('loading');
   readonly fixedCosts = signal<FixedCosts | null>(null);
@@ -357,6 +361,13 @@ export class HomeComponent implements OnInit, OnDestroy {
         }
       }
     }
+    for (const r of this.reminders().filter(x => x.due)) {
+      items.push({kind: 'warn', icon: 'import',
+        title: t('home.todo.staleAccount', {name: r.account, date: this.i18n.date(r.lastDate)}),
+        text: t('home.todo.staleAccount.text', {days: r.daysSince ?? 0}),
+        action: {label: t('home.todo.importStatement'), link: '/import', primary: true,
+          query: r.kind ? {type: r.kind} : undefined}});
+    }
     for (const instrument of this.instruments()) {
       const name = instrument.name || instrument.isin;
       const days = daysSince(instrument.lastDate);
@@ -385,11 +396,12 @@ export class HomeComponent implements OnInit, OnDestroy {
   readonly todoState = computed<LoadState>(() => {
     const banking = this.banking.available();
     const links = banking === true ? this.linksState() : banking === null ? 'loading' : 'ready';
-    if (this.instrumentsState() === 'error' || links === 'error') {
+    if (this.instrumentsState() === 'error' || links === 'error' || this.remindersState() === 'error') {
       return 'error';
     }
     // the fixed costs have a box of their own with its error: here they only wait
-    if (this.instrumentsState() === 'loading' || links === 'loading' || this.costsState() === 'loading') {
+    if (this.instrumentsState() === 'loading' || links === 'loading' || this.costsState() === 'loading'
+      || this.remindersState() === 'loading') {
       return 'loading';
     }
     return 'ready';
@@ -425,6 +437,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     this.loadNetWorth();
     this.loadMovements();
     this.loadInstruments();
+    this.loadReminders();
     this.loadCosts();
     this.loadPlan();
   }
@@ -613,6 +626,17 @@ export class HomeComponent implements OnInit, OnDestroy {
     });
   }
 
+  loadReminders(): void {
+    this.remindersState.set('loading');
+    this.accounts.reminders().subscribe({
+      next: list => {
+        this.reminders.set(list);
+        this.remindersState.set('ready');
+      },
+      error: () => this.remindersState.set('error')
+    });
+  }
+
   loadCosts(): void {
     this.costsState.set('loading');
     this.costs.fixedCosts().subscribe({
@@ -652,6 +676,9 @@ export class HomeComponent implements OnInit, OnDestroy {
     }
     if (this.linksState() === 'error') {
       this.loadLinks();
+    }
+    if (this.remindersState() === 'error') {
+      this.loadReminders();
     }
   }
 
